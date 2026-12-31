@@ -7,7 +7,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 const web = fileURLToPath(new URL('./src/web', import.meta.url));
 // `npm run dev` serves the API here; Vite proxies to it so the app and the API
 // share an origin, as they do behind Tailscale Serve.
-const api = `http://127.0.0.1:${process.env.PORT ?? 3000}`;
+// The Host stays as the browser sent it: writes are only taken from the app's own address (SPEC §4).
+const api = { target: `http://127.0.0.1:${process.env.PORT ?? 3000}`, changeOrigin: false };
 
 export default defineConfig({
   root: web,
