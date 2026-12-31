@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { HeatPips, PhLabel, Plate, StatusBadge } from '@/components/Labels';
 import { ActionRow, Screen } from '@/components/Screen';
 import { PhotoButton } from '@/components/PhotoButton';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { Button } from '@/components/ui/button';
 import { dayNumber, formatDay, formatStamp, stars } from '@/lib/format';
 import { eventLabel, stepTypeLabel, t } from '@/lib/i18n';
@@ -188,7 +189,7 @@ export function BatchDetail({ id }: { id: string }) {
       {/* While it ferments, the day-to-day log comes first; afterwards, the batch as made. */}
       {fermenting ? [timelineSection, stepsSection] : [stepsSection, timelineSection]}
 
-      {viewing && <PhotoViewer attachment={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoViewer src={`/media/${viewing.file}`} onClose={() => setViewing(null)} />}
     </Screen>
   );
 }
@@ -317,7 +318,7 @@ function EventItem({ event: e, bottleTypes, onOpen }: { event: EventView; bottle
       {photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-3">
           {photos.map((a) => (
-            <button key={a.id} type="button" onClick={(e) => acceptPress(e) && onOpen(a)} className="overflow-hidden rounded-lg">
+            <button key={a.id} type="button" aria-label={t('detail.openPhoto')} onClick={(e) => acceptPress(e) && onOpen(a)} className="overflow-hidden rounded-lg">
               <img src={`/media/${a.thumb ?? a.file}`} alt="" loading="lazy" className="size-28 object-cover" />
             </button>
           ))}
@@ -334,22 +335,4 @@ export function fillName(f: Fill, bottleTypes: BottleType[]): string {
   if ('volume_ml' in f) return [f.label, formatMl(f.volume_ml)].filter(Boolean).join(' · ');
   const type = bottleTypes.find((b) => b.id === f.bottle_type_id);
   return type ? `${type.name} · ${formatMl(type.volume_ml)}` : '?';
-}
-
-function PhotoViewer({ attachment, onClose }: { attachment: Attachment; onClose: () => void }) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col bg-black"
-      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-    >
-      <button type="button" aria-label={t('detail.closePhoto')} onClick={onClose} className="min-h-0 flex-1">
-        <img src={`/media/${attachment.file}`} alt="" className="h-full w-full object-contain" />
-      </button>
-      <div className="px-4 pt-3">
-        <Button size="lg" variant="secondary" onClick={onClose}>
-          {t('detail.closePhoto')}
-        </Button>
-      </div>
-    </div>
-  );
 }

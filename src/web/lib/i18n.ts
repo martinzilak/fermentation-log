@@ -241,6 +241,7 @@ const en = {
   'detail.photoFailed': 'Couldn’t use this photo: {error}',
   'detail.net': 'net {g}',
   'detail.fills': '{count} × {bottle}',
+  'detail.openPhoto': 'Open photo',
   'detail.closePhoto': 'Close photo',
 
   'batchEdit.open': 'Edit batch',
