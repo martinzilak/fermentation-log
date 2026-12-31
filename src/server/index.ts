@@ -7,8 +7,9 @@ import { snapshot } from './backup.ts';
 import { loadConfig } from './config.ts';
 import { migrate, openDb } from './db.ts';
 import { startNightly } from './nightly.ts';
-import { startNudges } from './nudges.ts';
+import { runNudges } from './nudges.ts';
 import { webPushSender } from './push.ts';
+import { startScheduler } from './scheduler.ts';
 
 const STARTUP_BACKUPS_KEPT = 10;
 
@@ -48,17 +49,17 @@ const app = createApp({
   ...(fs.existsSync(path.join(webDir, 'index.html')) ? { webDir } : {}),
 });
 let stopNightly = () => {};
-let stopNudges = () => {};
+let stopScheduler = () => {};
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.bindHost }, (info) => {
   console.log(`Listening on ${info.address}:${info.port}`);
   stopNightly = startNightly({ db, dataDir: config.dataDir, mediaDir: path.join(config.dataDir, 'media'), timeZone: config.timeZone });
-  if (push) stopNudges = startNudges({ db, timeZone: config.timeZone, send: push });
+  if (push) stopScheduler = startScheduler(() => runNudges({ db, timeZone: config.timeZone, send: push }));
 });
 
 function shutdown(signal: string) {
   console.log(`${signal} received, shutting down`);
   stopNightly();
-  stopNudges();
+  stopScheduler();
   server.close(() => {
     db.close();
     process.exit(0);

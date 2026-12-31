@@ -13,7 +13,6 @@ import { pushTo, type Notice, type PushSender } from './push.ts';
 
 export const QUIET_FROM = 22;
 export const QUIET_UNTIL = 8;
-const EVERY_MS = 5 * 60_000;
 
 /** The event that counts as having done an action today. */
 const LOGGED_AS: Partial<Record<ReminderAction, string>> = { photo: 'photo', burp: 'burp', ph: 'ph' };
@@ -123,22 +122,4 @@ export async function runNudges({ db, timeZone, send }: NudgeDeps, now = new Dat
     sent++;
   }
   return sent;
-}
-
-/** Checks every few minutes; returns a function that stops it. */
-export function startNudges(deps: NudgeDeps): () => void {
-  let running = false;
-  const tick = () => {
-    if (running) return;
-    running = true;
-    runNudges(deps)
-      .catch((err) => console.error('Nudges failed:', err))
-      .finally(() => {
-        running = false;
-      });
-  };
-  const timer = setInterval(tick, EVERY_MS);
-  timer.unref();
-  tick();
-  return () => clearInterval(timer);
 }
