@@ -73,7 +73,7 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
   app.route('/api', pushRoutes(ctx, { title: 'Fermentation Log', body: 'Reminders work on this device.' }));
   app.route('/', mediaRoutes(ctx));
 
-  if (webDir) app.route('/', webRoutes(webDir));
+  if (webDir) app.route('/', webRoutes(webDir, ['/api/', '/media/']));
   else app.get('/', (c) => c.text('The web client is not built here. Run `npm run dev:web` and open its URL.'));
 
   app.notFound((c) => (c.req.path.startsWith('/api/') ? c.json({ error: 'Not found' }, 404) : c.text('Not found', 404)));

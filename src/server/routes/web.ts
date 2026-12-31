@@ -9,7 +9,8 @@ import type { AppEnv } from '../auth.ts';
 
 const IMMUTABLE = 'private, max-age=31536000, immutable';
 
-export function webRoutes(webDir: string) {
+/** `notPages`: where the server's own answers are, so what is missing there is a 404 and not the app. */
+export function webRoutes(webDir: string, notPages = ['/api/']) {
   const r = new Hono<AppEnv>();
 
   const files = serveStatic({ root: webDir });
@@ -23,7 +24,7 @@ export function webRoutes(webDir: string) {
 
   // Client routes have no file extension; a missing asset stays a 404.
   r.get('*', async (c, next) => {
-    if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/media/') || path.extname(c.req.path)) return next();
+    if (notPages.some((p) => c.req.path.startsWith(p)) || /\.[a-z]\w*$/i.test(c.req.path)) return next();
     const html = await fs.readFile(path.join(webDir, 'index.html'), 'utf8');
     c.header('Cache-Control', 'no-cache');
     return c.html(html);
