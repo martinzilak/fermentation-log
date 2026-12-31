@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { keepUnits } from "@/lib/caps"
-import { acceptPress } from "@/lib/press"
+import { acceptPress } from "../../../base/web/press.ts"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 

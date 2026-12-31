@@ -2,8 +2,9 @@
 // replaced as a whole.
 import { Hono } from 'hono';
 import { ReminderRules } from '../../shared/schemas.ts';
-import type { AppEnv } from '../auth.ts';
-import { jsonBody, meta, type AppContext } from '../http.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
+import { jsonBody, meta } from '../../base/server/http.ts';
+import type { AppContext } from '../http.ts';
 import { reminderRules } from '../nudges.ts';
 
 export function reminderRoutes(ctx: AppContext) {

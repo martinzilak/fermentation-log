@@ -3,8 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadBatch } from './batch-view.ts';
-import { migrate, openDb, type DB } from './db.ts';
+import { migrate, openDb, type DB } from '../base/server/db.ts';
 import { ImportError, importBatchFile, notesFromBody } from './import.ts';
+import { MIGRATIONS } from './migrations.ts';
 
 const SEED_DIR = fileURLToPath(new URL('../../seed', import.meta.url));
 const seed = (n: number) => fs.readFileSync(path.join(SEED_DIR, `batch-00${n}.md`), 'utf8');
@@ -14,7 +15,7 @@ const view = { timeZone: 'Europe/Bratislava', now: new Date('2026-10-29T10:00:00
 let db: DB;
 beforeEach(() => {
   db = openDb(':memory:');
-  migrate(db);
+  migrate(db, MIGRATIONS);
 });
 afterEach(() => db.close());
 

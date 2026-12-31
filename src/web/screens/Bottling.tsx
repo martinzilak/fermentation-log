@@ -24,7 +24,7 @@ import { invalidate, missingTitle, useQuery } from '@/lib/query';
 import { goBack, navigate } from '@/lib/router';
 import { readLocal, writeLocal } from '@/lib/storage';
 import type { BatchView, BottleType, Fill } from '@/lib/types';
-import { useWakeLock } from '@/lib/wakelock';
+import { useWakeLock } from '../../base/web/wakelock.ts';
 import { fillName } from '@/screens/BatchDetail';
 
 interface Draft {

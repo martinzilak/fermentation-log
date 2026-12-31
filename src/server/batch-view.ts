@@ -3,7 +3,7 @@
 import { daysBetween, derive, localDate, netWeight, type CalcStep } from '../shared/calc.ts';
 import type { BatchStatus, EventType, FermentParams, Kind, ReminderAction, ReminderRule, StepType } from '../shared/schemas.ts';
 import { autoStatus } from '../shared/status.ts';
-import type { DB } from './db.ts';
+import type { DB } from '../base/server/db.ts';
 import { loggedToday, reminderRules, rulesDue } from './nudges.ts';
 import { decode, type Row } from './store.ts';
 

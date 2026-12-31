@@ -4,8 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { localDate } from '../shared/calc.ts';
-import { backupsDir, snapshot } from './backup.ts';
-import type { DB } from './db.ts';
+import { backupsDir, snapshot } from '../base/server/backup.ts';
+import type { DB } from '../base/server/db.ts';
 import { writeExport } from './export.ts';
 
 export const NIGHTLY_HOUR = 3;

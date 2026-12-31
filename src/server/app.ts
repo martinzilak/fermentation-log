@@ -1,39 +1,22 @@
-import Database from 'better-sqlite3';
 import { Hono } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { tailscaleAuth, type AppEnv, type PeerResolver } from './auth.ts';
-import type { Config } from './config.ts';
-import { checkWritable, type DB } from './db.ts';
-import { ApiError, type AppContext } from './http.ts';
+import { tailscaleAuth, type AppEnv, type PeerResolver } from '../base/server/auth.ts';
+import type { Config } from '../base/server/config.ts';
+import type { DB } from '../base/server/db.ts';
+import { answerError, healthz } from '../base/server/http.ts';
+import type { AppContext } from './http.ts';
 import { batchRoutes } from './routes/batches.ts';
 import { exportRoutes } from './routes/export.ts';
-import { webPushSender, type PushSender } from './push.ts';
-import { sameOriginWrites } from './origin.ts';
+import { webPushSender, type PushSender } from '../base/server/push.ts';
+import { sameOriginWrites } from '../base/server/origin.ts';
 import { mediaRoutes, UPLOAD_PATH } from './routes/media.ts';
-import { pushRoutes } from './routes/push.ts';
+import { pushRoutes } from '../base/server/push-routes.ts';
 import { recipeRoutes } from './routes/recipes.ts';
 import { referenceRoutes } from './routes/reference.ts';
 import { reminderRoutes } from './routes/reminders.ts';
-import { webRoutes } from './routes/web.ts';
+import { webRoutes } from '../base/server/web.ts';
 
 const defaultPeer: PeerResolver = (c) => getConnInfo(c).remote.address;
-
-// SQLite constraint failures are client errors: a duplicate batch number, an
-// unknown referenced id, or a value a CHECK constraint refuses.
-function constraintError(err: InstanceType<typeof Database.SqliteError>): ApiError | null {
-  switch (err.code) {
-    case 'SQLITE_CONSTRAINT_UNIQUE':
-    case 'SQLITE_CONSTRAINT_PRIMARYKEY':
-      return new ApiError(409, 'Conflicts with an existing record', [{ path: '', message: err.message }]);
-    case 'SQLITE_CONSTRAINT_FOREIGNKEY':
-      return new ApiError(400, 'Refers to a record that does not exist');
-    case 'SQLITE_CONSTRAINT_CHECK':
-    case 'SQLITE_CONSTRAINT_NOTNULL':
-      return new ApiError(400, 'Value not allowed', [{ path: '', message: err.message }]);
-    default:
-      return null;
-  }
-}
 
 export interface AppDeps {
   config: Config;
@@ -51,15 +34,7 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
   const ctx: AppContext = { config, db, mediaDir, now, push: push === undefined ? (config.vapid ? webPushSender(config.vapid) : null) : push };
   const app = new Hono<AppEnv>();
 
-  app.get('/healthz', (c) => {
-    try {
-      checkWritable(db);
-      return c.text('ok');
-    } catch (err) {
-      console.error('Health check failed:', (err as Error).message);
-      return c.text('database not writable', 503);
-    }
-  });
+  app.get('/healthz', healthz(db));
 
   app.use('*', tailscaleAuth(config, getPeer));
   app.use('*', sameOriginWrites({ typeFor: (p) => (UPLOAD_PATH.test(p) ? 'multipart/form-data' : null) }));
@@ -78,15 +53,7 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
 
   app.notFound((c) => (c.req.path.startsWith('/api/') ? c.json({ error: 'Not found' }, 404) : c.text('Not found', 404)));
 
-  app.onError((err, c) => {
-    const apiError =
-      err instanceof ApiError ? err : err instanceof Database.SqliteError ? constraintError(err) : null;
-    if (apiError) {
-      return c.json({ error: apiError.message, ...(apiError.issues ? { issues: apiError.issues } : {}) }, apiError.status);
-    }
-    console.error(`${c.req.method} ${c.req.path} failed:`, err);
-    return c.json({ error: 'Internal error' }, 500);
-  });
+  app.onError(answerError);
 
   return app;
 }

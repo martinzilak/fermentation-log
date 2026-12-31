@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import net from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
-import { loadConfig } from './config.ts';
+import { afterEach, describe, expect, it } from 'vitest';
 import { dumpTables } from './export.ts';
 import { dueNudges, ruleOnDay, runNudges } from './nudges.ts';
-import { message, webPushSender, type Notice, type PushResult, type PushSender, type Subscription } from './push.ts';
+import type { Notice, PushResult, PushSender, Subscription } from '../base/server/push.ts';
 import { testApp } from './test-support.ts';
 
 const id = () => randomUUID();
@@ -25,19 +22,6 @@ function fakeSender(answers: Record<string, PushResult> = {}) {
 let t: ReturnType<typeof testApp>;
 afterEach(() => t?.cleanup());
 
-describe('VAPID config', () => {
-  it('takes all three keys or none', () => {
-    expect(loadConfig({}).vapid).toBeNull();
-    expect(() => loadConfig({ VAPID_PUBLIC_KEY: 'p' })).toThrow(/VAPID/);
-    expect(() => loadConfig({ VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'k', VAPID_SUBJECT: 'me' })).toThrow(/mailto/);
-    expect(loadConfig({ VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'k', VAPID_SUBJECT: 'mailto:me@example.com' }).vapid).toEqual({
-      publicKey: 'p',
-      privateKey: 'k',
-      subject: 'mailto:me@example.com',
-    });
-  });
-});
-
 describe('push subscriptions (SPEC §9)', () => {
   it('refuses to subscribe while the server has no keys', async () => {
     t = testApp(undefined, undefined, undefined, null);
@@ -46,67 +30,13 @@ describe('push subscriptions (SPEC §9)', () => {
     expect(res.status).toBe(409);
   });
 
-  it('subscribes a device once, tests it, and drops it when it is gone', async () => {
-    const fake = fakeSender({ 'https://web.push.apple.com/gone': 'gone' });
+  it('sends a test in its own words', async () => {
+    const fake = fakeSender();
     t = testApp(undefined, undefined, undefined, fake.send);
-    const a = 'https://web.push.apple.com/a';
-    expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: a, keys })).status).toBe(200);
-    expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: a, keys: { ...keys, auth: 'newSecret' } })).status).toBe(200);
-    expect(t.db.prepare('SELECT auth FROM push_subscriptions').pluck().all()).toEqual(['newSecret']);
-    expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: 'http://insecure.example/a', keys })).status).toBe(400);
-
-    expect((await t.call('POST', '/api/push/test', { endpoint: a })).body).toEqual({ sent: true });
-    expect(fake.sent.map((s) => s.endpoint)).toEqual([a]);
-
-    const gone = 'https://web.push.apple.com/gone';
-    await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: gone, keys });
-    expect((await t.call('POST', '/api/push/test', { endpoint: gone })).body).toEqual({ sent: false });
-    expect(t.db.prepare('SELECT endpoint FROM push_subscriptions').pluck().all()).toEqual([a]);
-
-    expect((await t.call('POST', '/api/push/unsubscribe', { endpoint: a })).status).toBe(200);
-    expect(t.db.prepare('SELECT COUNT(*) FROM push_subscriptions').pluck().get()).toBe(0);
-  });
-
-  it('lets the phone show a notification without the service worker, once it knows where the app is', () => {
-    const notice = { title: 'a', body: 'b', url: '/b/1', tag: 'c' };
-    expect(JSON.parse(message(notice, 'https://ferment.example'))).toEqual({
-      web_push: 8030,
-      notification: { title: 'a', body: 'b', tag: 'c', navigate: 'https://ferment.example/b/1' },
-    });
-    expect(JSON.parse(message(notice, null))).toEqual(notice);
-  });
-
-  const { publicKey, privateKey } = webpush.generateVAPIDKeys();
-  const vapid = { publicKey, privateKey, subject: 'mailto:test@example.com' };
-  const device = { p256dh: publicKey, auth: Buffer.alloc(16).toString('base64url'), origin: null };
-  const notice = { title: 'a', body: 'b', url: '/', tag: 'c' };
-
-  it('gives up on a push service that never answers', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const silent = net.createServer(() => {});
-    await new Promise<void>((done) => void silent.listen(0, '127.0.0.1', done));
-    const endpoint = `https://127.0.0.1:${(silent.address() as net.AddressInfo).port}/x`;
-    expect(await webPushSender(vapid, 50)({ ...device, endpoint }, notice)).toBe('failed');
-    expect(errors).toHaveBeenCalledOnce();
-    errors.mockRestore();
-    silent.close();
-  });
-
-  it('asks for delivery at once', async () => {
-    const request = vi.spyOn(webpush, 'sendNotification').mockResolvedValue({ statusCode: 201, body: '', headers: {} });
-    expect(await webPushSender(vapid)({ ...device, endpoint: 'https://web.push.apple.com/a' }, notice)).toBe('sent');
-    expect(request.mock.calls[0]![2]).toMatchObject({ urgency: 'high', timeout: 10_000, TTL: 12 * 3600 });
-    request.mockRestore();
-  });
-
-  it('learns where the app is when a device registers again', async () => {
-    t = testApp(undefined, undefined, undefined, fakeSender().send);
-    const register = (headers = {}) => t.call('POST', '/api/push/subscribe', { id: id(), endpoint: 'https://web.push.apple.com/a', keys }, headers);
-    const origin = () => t.db.prepare('SELECT origin FROM push_subscriptions').pluck().all();
-    await register();
-    expect(origin()).toEqual([null]);
-    await register({ Origin: 'http://localhost' });
-    expect(origin()).toEqual(['http://localhost']);
+    const endpoint = 'https://web.push.apple.com/a';
+    await t.call('POST', '/api/push/subscribe', { id: id(), endpoint, keys });
+    expect((await t.call('POST', '/api/push/test', { endpoint })).body).toEqual({ sent: true });
+    expect(fake.sent[0]!.notice.title).toBe('Fermentation Log');
   });
 
   it('leaves subscriptions out of the export', async () => {

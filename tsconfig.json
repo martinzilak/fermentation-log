@@ -16,5 +16,5 @@
     "paths": { "@/*": ["./src/web/*"] }
   },
   "include": ["src"],
-  "exclude": ["src/web"]
+  "exclude": ["src/web", "src/base/web"]
 }

@@ -5,8 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import { cleanName, fold } from '../shared/names.ts';
 import type { Kind } from '../shared/schemas.ts';
-import type { DB } from './db.ts';
-import { ApiError } from './http.ts';
+import type { DB } from '../base/server/db.ts';
+import { ApiError } from '../base/server/http.ts';
 import { insert } from './store.ts';
 
 export type EntryTable = 'catalog_items' | 'varieties';

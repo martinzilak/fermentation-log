@@ -5,9 +5,10 @@ import path from 'node:path';
 import { crc32, inflateRawSync } from 'node:zlib';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
-import { migrate, openDb } from './db.ts';
-import type { PeerResolver } from './auth.ts';
-import type { PushSender } from './push.ts';
+import { migrate, openDb } from '../base/server/db.ts';
+import type { PeerResolver } from '../base/server/auth.ts';
+import type { PushSender } from '../base/server/push.ts';
+import { MIGRATIONS } from './migrations.ts';
 
 export function testApp(
   env: NodeJS.ProcessEnv = { DEV_USER: 'cook@example.com' },
@@ -16,7 +17,7 @@ export function testApp(
   push?: PushSender | null,
 ) {
   const db = openDb(':memory:');
-  migrate(db);
+  migrate(db, MIGRATIONS);
   const mediaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ferment-media-'));
   let now = new Date('2026-10-29T10:00:00.000Z');
   const app = createApp({

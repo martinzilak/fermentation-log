@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { localDate } from '../../shared/calc.ts';
-import type { AppEnv } from '../auth.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
 import { exportBatch, exportFiles, type ExportContext } from '../export.ts';
-import { ApiError, type AppContext } from '../http.ts';
+import { ApiError } from '../../base/server/http.ts';
+import type { AppContext } from '../http.ts';
 import { lastNightly } from '../nightly.ts';
 import { zip } from '../zip.ts';
 

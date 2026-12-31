@@ -25,7 +25,7 @@ import { goBack, navigate } from '@/lib/router';
 import { suggest, type Pick } from '@/lib/suggest';
 import type { BatchView, CatalogItem, LineView, Lot, RecentLine, RecipeView, Settings, StepView, Variety } from '@/lib/types';
 import { saltWarning } from '@/lib/salt';
-import { useWakeLock } from '@/lib/wakelock';
+import { useWakeLock } from '../../base/web/wakelock.ts';
 
 /** `line` is a planned line being weighed, rather than a new one. */
 type Chosen = Pick & { kind: Kind; lot_id: string | null; line?: LineView | undefined };

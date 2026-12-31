@@ -6,9 +6,10 @@ import { Hono } from 'hono';
 import * as v from 'valibot';
 import { fold } from '../../shared/names.ts';
 import { BottleType, CatalogItem, Id, Lot, Variety, Vessel } from '../../shared/schemas.ts';
-import type { AppEnv } from '../auth.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
 import { clashingEntry, type EntryTable } from '../entries.ts';
-import { ApiError, jsonBody, meta, type AppContext } from '../http.ts';
+import { ApiError, jsonBody, meta } from '../../base/server/http.ts';
+import type { AppContext } from '../http.ts';
 import { decode, getRow, insert, requireRow, update, type Columns, type Row } from '../store.ts';
 
 interface Resource {

@@ -26,6 +26,18 @@ Colours, radii and fonts are tokens in `src/web/styles.css` (light and dark foll
 
 npm 11 runs only allow-listed install scripts (`allowScripts` in `package.json`). If `npm ci` warns about a new one, review it, then use `npm install-scripts approve <pkg>`.
 
+## Shared code
+
+`src/base/` holds what this app has in common with a sibling app: sign-in, notifications, the database's start and backups, the build of the image. It is a copy of a private repository, kept with `git subtree`, so building this app needs nothing else. Its [README](src/base/README.md) says what belongs there.
+
+Fix shared code in `src/base/`, in a commit of its own, and send it up, so the sibling gets it too:
+
+```sh
+npm run base:check          # is anything not here yet, or not sent yet?
+npm run base:pull           # get what the sibling changed
+npm run base:push           # show what would be sent; add `-- --yes` to send it
+```
+
 ## Deploying
 
 Every push to `main` runs the tests on GitHub and publishes the image `ghcr.io/martinzilak/fermentation-log`, tagged `latest` and with the commit (`.github/workflows/image.yml`, about 3 minutes; the repo's **Actions** tab shows it). A failed test publishes nothing.
@@ -52,7 +64,7 @@ Until the switch to images is confirmed on the NAS, the old way still works too:
 
 Reminders are Web Push notifications, so the server needs a VAPID key pair and outbound HTTPS to `*.push.apple.com`. Without the keys the app runs as before and Settings says reminders aren't set up.
 
-1. **Generate the keys once:** run `npm run vapid` on your computer, or `docker exec ferment-log node dist/server/cli/vapid.js` on the NAS. It prints three lines.
+1. **Generate the keys once:** run `npm run vapid` on your computer, or `docker exec ferment-log node dist/base/server/vapid.js` on the NAS. It prints three lines.
 2. **Add them to the template:** edit the container and add the variables `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. Set all three or none. The subject is `mailto:` with your real address; Apple's push service wants a real contact there. Never commit the keys.
 3. **Keep the keys:** new keys mean every phone has to enable reminders again.
 4. **On the phone:** see [iPhone](#iphone).

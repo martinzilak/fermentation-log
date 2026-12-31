@@ -5,8 +5,9 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import * as v from 'valibot';
 import { Id, Timestamp } from '../../shared/schemas.ts';
-import type { AppEnv } from '../auth.ts';
-import { ApiError, check, meta, type AppContext } from '../http.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
+import { ApiError, meta } from '../../base/server/http.ts';
+import { check, type AppContext } from '../http.ts';
 import { getRow, insert, requireRow } from '../store.ts';
 
 const MB = 1024 * 1024;

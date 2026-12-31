@@ -8,7 +8,7 @@ import { Document, isCollection } from 'yaml';
 import { localDate } from '../shared/calc.ts';
 import type { BottledPayload, EventType, FermentParams } from '../shared/schemas.ts';
 import { loadBatch } from './batch-view.ts';
-import type { DB } from './db.ts';
+import type { DB } from '../base/server/db.ts';
 import type { Row } from './store.ts';
 
 export interface ExportContext {

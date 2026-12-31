@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HttpError } from './errors.ts';
+import { HttpError } from '../../base/web/errors.ts';
 import { Outbox, QUEUED, usesOutbox, type Op, type OpStore } from './outbox.ts';
 
 class MemoryStore implements OpStore {

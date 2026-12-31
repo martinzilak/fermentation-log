@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { dayNumber, formatDay, formatStamp, stars } from '@/lib/format';
 import { eventLabel, stepTypeLabel, t } from '@/lib/i18n';
 import { formatGrams, formatMl, formatNumber, formatPct, formatShuRange } from '@/lib/numbers';
-import { acceptPress } from '@/lib/press';
+import { acceptPress } from '../../base/web/press.ts';
 import { heatLevel } from '@/lib/heat';
 import { saltOff, saltWarning } from '@/lib/salt';
 import { missingTitle, useQuery } from '@/lib/query';

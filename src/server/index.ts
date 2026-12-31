@@ -6,9 +6,10 @@ import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { startNightly } from './nightly.ts';
 import { runNudges } from './nudges.ts';
-import { webPushSender } from './push.ts';
-import { startScheduler } from './scheduler.ts';
-import { prepareDb } from './startup.ts';
+import { webPushSender } from '../base/server/push.ts';
+import { startScheduler } from '../base/server/scheduler.ts';
+import { prepareDb } from '../base/server/startup.ts';
+import { MIGRATIONS } from './migrations.ts';
 
 function orRefuse<T>(run: () => T): T {
   try {
@@ -19,7 +20,7 @@ function orRefuse<T>(run: () => T): T {
   }
 }
 const config = orRefuse(loadConfig);
-const db = orRefuse(() => prepareDb('ferment', config.dataDir, new Date()));
+const db = orRefuse(() => prepareDb('ferment', config.dataDir, new Date(), MIGRATIONS));
 fs.mkdirSync(path.join(config.dataDir, 'media'), { recursive: true });
 
 if (config.devUser) console.warn(`DEV MODE: every request acts as ${config.devUser}`);

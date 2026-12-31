@@ -410,7 +410,7 @@ Assume imprecise input: a knuckle, a gloved finger, a wet finger, phone propped 
   - A phone registers again at every start of the app, so it moves to a new format by itself.
 - **Urgency.** `high`, or Apple may hold a push back to save battery. A push service that doesn't answer is given up after 10 seconds, so it can't block the reminders after it.
 - **Tapping a notification** opens the app on the batch.
-  - Where the service worker handles the tap, it leaves the address in a cache and sends it as a message, and the page opens it (`src/web/lib/tapped.ts`). iOS may refuse to navigate a window it is still waking up.
+  - Where the service worker handles the tap, it leaves the address in a cache and sends it as a message, and the page opens it (`src/base/web/tapped.ts`). iOS may refuse to navigate a window it is still waking up.
   - If Tailscale is off, the cached shell still loads, deep-links to the batch from cached data and shows the §8.5 banner.
   - New entries queue in the outbox.
 - **Subscribing.** This (one time per device) needs the server reachable.
@@ -761,7 +761,7 @@ The owner took every finding of the persona review of §15.12, and the middle gr
 
 ### 15.14 Fixes brought over from the sibling app — 2026-12-31
 
-A sibling app on the same stack showed what was still missing here. Its files and these are kept alike, because the common parts may be shared later: same names and exports, and what differs (app name, texts, paths) is passed in.
+A sibling app on the same stack showed what was still missing here. The common parts are now one copy in `src/base/` (README → Shared code); what differs (app name, texts, paths, migrations) is passed in.
 
 - **Reminders** arrive by themselves on a locked phone (§9: format, urgency, scheduler, tap).
 - **Data:** snapshots before migrations only, no start on a newer database (§10.2), `/healthz` tests the database (§11), and only a healthy image becomes `ferment-log:previous` (README).

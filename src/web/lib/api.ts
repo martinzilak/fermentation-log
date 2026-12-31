@@ -2,7 +2,7 @@
 // the connection store whether the server is reachable (SPEC §8.5 banner).
 // Writes to batches and their contents go through the outbox, which resolves
 // them to QUEUED when the server can't be reached.
-import { HttpError, OfflineError } from './errors.ts';
+import { HttpError, OfflineError } from '../../base/web/errors.ts';
 import { QUEUED, usesOutbox } from './outbox.ts';
 import { setReachable } from './reachable.ts';
 import { outbox } from './sync.ts';

@@ -3,9 +3,10 @@
 // numbers are skipped unless --force replaces them. A snapshot is taken first.
 import fs from 'node:fs';
 import path from 'node:path';
-import { backupsDir, snapshot } from '../backup.ts';
+import { backupsDir, snapshot } from '../../base/server/backup.ts';
 import { ImportError, importBatchFile } from '../import.ts';
-import { prepareDb } from '../startup.ts';
+import { prepareDb } from '../../base/server/startup.ts';
+import { MIGRATIONS } from '../migrations.ts';
 
 const args = process.argv.slice(2);
 let force = false;
@@ -34,7 +35,7 @@ if (files.length === 0) {
 
 const dataDir = path.resolve(process.env.DATA_DIR || '/data');
 const existed = fs.existsSync(path.join(dataDir, 'ferment.db'));
-const db = prepareDb('ferment', dataDir, new Date());
+const db = prepareDb('ferment', dataDir, new Date(), MIGRATIONS);
 if (existed) {
   const time = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const name = `ferment-preimport-${time}.db`;

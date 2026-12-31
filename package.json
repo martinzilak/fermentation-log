@@ -14,7 +14,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json",
     "test": "vitest run",
     "import": "DATA_DIR=${DATA_DIR:-./data} tsx src/server/cli/import.ts",
-    "vapid": "tsx src/server/cli/vapid.ts"
+    "vapid": "tsx src/base/server/vapid.ts",
+    "base:check": "bash src/base/scripts/base.sh check",
+    "base:pull": "bash src/base/scripts/base.sh pull",
+    "base:push": "bash src/base/scripts/base.sh push"
   },
   "dependencies": {
     "@hono/node-server": "2.1.5",

@@ -6,7 +6,7 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { dayNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import { acceptPress } from '@/lib/press';
+import { acceptPress } from '../../base/web/press.ts';
 import { useQuery } from '@/lib/query';
 import { navigate } from '@/lib/router';
 import type { BatchSummary } from '@/lib/types';

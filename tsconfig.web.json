@@ -11,6 +11,6 @@
     "rewriteRelativeImportExtensions": false,
     "rootDir": "."
   },
-  "include": ["src/web", "src/shared", "vite.config.ts", "vitest.config.ts"],
+  "include": ["src/web", "src/base/web", "src/shared", "vite.config.ts", "vitest.config.ts"],
   "exclude": []
 }

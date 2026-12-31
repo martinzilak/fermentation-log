@@ -21,7 +21,7 @@ import { invalidate, useQuery } from '@/lib/query';
 import { readLocal, writeLocal } from '@/lib/storage';
 import { goBack, navigate } from '@/lib/router';
 import type { BatchSummary, RecipeLineView, RecipeView } from '@/lib/types';
-import { useWakeLock } from '@/lib/wakelock';
+import { useWakeLock } from '../../base/web/wakelock.ts';
 
 export function NewBatch() {
   useWakeLock();

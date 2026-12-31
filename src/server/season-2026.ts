@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Base } from '../shared/calc.ts';
 import type { Kind, StepType } from '../shared/schemas.ts';
-import type { DB } from './db.ts';
+import type { DB } from '../base/server/db.ts';
 import { resolveLine } from './entries.ts';
 import { insert } from './store.ts';
 

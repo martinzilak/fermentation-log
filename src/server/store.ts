@@ -1,7 +1,7 @@
 // Thin helpers over plain SQL. Column names always come from parsed valibot
 // output or from server code, never from raw request keys.
-import { ApiError } from './http.ts';
-import type { DB } from './db.ts';
+import { ApiError } from '../base/server/http.ts';
+import type { DB } from '../base/server/db.ts';
 
 export type Row = Record<string, unknown>;
 

@@ -11,7 +11,7 @@ import { api } from '@/lib/api';
 import { formatDay } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { parseDecimal } from '@/lib/numbers';
-import { acceptPress } from '@/lib/press';
+import { acceptPress } from '../../base/web/press.ts';
 import { invalidate } from '@/lib/query';
 
 type Values = Record<string, unknown>;

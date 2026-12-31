@@ -7,9 +7,9 @@
 // until the quiet hours (22:00–08:00), then let go for the day.
 import type { ReminderAction, ReminderRule } from '../shared/schemas.ts';
 import { daysBetween, localDate } from '../shared/calc.ts';
-import type { DB } from './db.ts';
+import type { DB } from '../base/server/db.ts';
 import { wallClock } from './nightly.ts';
-import { pushTo, type Notice, type PushSender } from './push.ts';
+import { pushTo, type Notice, type PushSender } from '../base/server/push.ts';
 
 export const QUIET_FROM = 22;
 export const QUIET_UNTIL = 8;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
-import { doubleTapped, fitted, followed, WHOLE, zoomed, type Frame, type Point, type Zoom } from '@/lib/zoom';
+import { doubleTapped, fitted, followed, WHOLE, zoomed, type Frame, type Point, type Zoom } from '../../base/web/zoom.ts';
 
 const TAP_MS = 300;
 /** Further than this, a finger was dragged. */

@@ -4,7 +4,7 @@
 // client-generated id, so a write replayed after a lost response is not
 // duplicated. A caller waits while the write can be sent, and gets QUEUED as
 // soon as it can't.
-import { HttpError } from './errors.ts';
+import { HttpError } from '../../base/web/errors.ts';
 
 export type FormEntry = { name: string; value: string } | { name: string; blob: Blob; filename: string };
 

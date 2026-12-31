@@ -5,7 +5,7 @@
 // writes the server hasn't confirmed are laid over them (overlay.ts).
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from './api.ts';
-import { HttpError } from './errors.ts';
+import { HttpError } from '../../base/web/errors.ts';
 import { todayIso } from './format.ts';
 import { t } from './i18n.ts';
 import { idbDelete, idbEntries, idbPut } from './idb.ts';

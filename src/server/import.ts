@@ -8,9 +8,9 @@ import { parse as parseYaml } from 'yaml';
 import { BATCH_STATUSES, IsoDate, KINDS, ORIGINS, PROPAGATIONS, STEP_TYPES, parseStepParams } from '../shared/schemas.ts';
 import { autoStatus } from '../shared/status.ts';
 import { BATCH_COLS, EVENT_COLS, STEP_COLS } from './batch-view.ts';
-import type { DB } from './db.ts';
+import type { DB } from '../base/server/db.ts';
 import { findOrCreateEntry } from './entries.ts';
-import { formatIssues } from './http.ts';
+import { formatIssues } from '../base/server/http.ts';
 import { insert, update, type Row } from './store.ts';
 
 const Num = v.pipe(v.number(), v.finite());

@@ -15,10 +15,11 @@ import {
   type EventType,
   type StepType,
 } from '../../shared/schemas.ts';
-import type { AppEnv } from '../auth.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
 import { BATCH_COLS, EVENT_COLS, STEP_COLS, listBatches, loadBatch, refreshStatus } from '../batch-view.ts';
 import { resolveLine, type ResolvedLine } from '../entries.ts';
-import { ApiError, check, jsonBody, meta, type AppContext } from '../http.ts';
+import { ApiError, jsonBody, meta } from '../../base/server/http.ts';
+import { check, type AppContext } from '../http.ts';
 import { decode, getRow, insert, nextPosition, requireRow, update, type Row } from '../store.ts';
 
 export function batchRoutes(ctx: AppContext) {

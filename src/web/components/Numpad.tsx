@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { keepUnits } from '@/lib/caps';
 import { appendKey, parseDecimal } from '@/lib/numbers';
-import { justPressed } from '@/lib/press';
+import { justPressed } from '../../base/web/press.ts';
 import { cn } from '@/lib/utils';
 
 interface Props {

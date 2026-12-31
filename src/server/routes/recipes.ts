@@ -8,10 +8,11 @@ import { Hono } from 'hono';
 import type * as v from 'valibot';
 import { evaluateRecipe, recipeFromBatch, type BatchLineForRecipe, type RecipeLine as EvalLine } from '../../shared/recipe.ts';
 import { Recipe, RecipeEvaluate, SaveAsRecipe, type RecipeLine, type RecipeStep, type StepType } from '../../shared/schemas.ts';
-import type { AppEnv } from '../auth.ts';
-import type { DB } from '../db.ts';
+import type { AppEnv } from '../../base/server/auth.ts';
+import type { DB } from '../../base/server/db.ts';
 import { resolveLine } from '../entries.ts';
-import { ApiError, jsonBody, meta, type AppContext } from '../http.ts';
+import { ApiError, jsonBody, meta } from '../../base/server/http.ts';
+import type { AppContext } from '../http.ts';
 import { getRow, insert, requireRow, update, type Row } from '../store.ts';
 
 type LineBody = v.InferOutput<typeof RecipeLine>;

@@ -5,13 +5,14 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { snapshot } from './backup.ts';
-import { migrate, openDb, type DB } from './db.ts';
+import { snapshot } from '../base/server/backup.ts';
+import { migrate, openDb, type DB } from '../base/server/db.ts';
 import { findEntry } from './entries.ts';
 import { exportBatch, exportFiles, writeExport, type ExportContext } from './export.ts';
 import { importBatchFile, notesFromBody, parseBatchFile } from './import.ts';
 import { missedNightly, nextNightly, nightlyBackup, runNightly } from './nightly.ts';
 import { testApp, unzip } from './test-support.ts';
+import { MIGRATIONS } from './migrations.ts';
 
 const SEED_DIR = fileURLToPath(new URL('../../seed', import.meta.url));
 const seed = (n: number) => fs.readFileSync(path.join(SEED_DIR, `batch-00${n}.md`), 'utf8');
@@ -21,7 +22,7 @@ const id = () => randomUUID();
 
 function freshDb(): DB {
   const db = openDb(':memory:');
-  migrate(db);
+  migrate(db, MIGRATIONS);
   return db;
 }
 

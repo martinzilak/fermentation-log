@@ -1,7 +1,7 @@
 // The browser's outbox (SPEC §8.5): stored in IndexedDB, retried when the
 // network or the app comes back, and when any request reaches the server.
 import { useSyncExternalStore } from 'react';
-import type { HttpError } from './errors.ts';
+import type { HttpError } from '../../base/web/errors.ts';
 import { idbDelete, idbEntries, idbPut } from './idb.ts';
 import { Outbox, type Op } from './outbox.ts';
 import { isReachable, onReachableChange, setReachable } from './reachable.ts';
