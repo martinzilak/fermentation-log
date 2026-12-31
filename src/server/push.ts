@@ -37,13 +37,17 @@ export const message = ({ title, body, tag, url }: Omit<Notice, 'ttl_s'>, origin
 export type PushResult = 'sent' | 'gone' | 'failed';
 export type PushSender = (sub: Subscription, notice: Notice) => Promise<PushResult>;
 
-export function webPushSender(vapid: NonNullable<Config['vapid']>): PushSender {
+/** `timeout`: a push service that never answers would hold up everything else the scheduler does. */
+export function webPushSender(vapid: NonNullable<Config['vapid']>, timeout = 10_000): PushSender {
   return async (sub, { ttl_s, ...notice }) => {
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, message(notice, sub.origin), {
         vapidDetails: vapid,
+        timeout,
         // A reminder older than half a day is no use.
         TTL: ttl_s ?? 12 * 3600,
+        // Everything here has its time. With less, the push service may hold it back to save the phone's battery.
+        urgency: 'high',
       });
       return 'sent';
     } catch (err) {

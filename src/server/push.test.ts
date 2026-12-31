@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import net from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import webpush from 'web-push';
 import { loadConfig } from './config.ts';
 import { dumpTables } from './export.ts';
 import { dueNudges, ruleOnDay, runNudges } from './nudges.ts';
-import { message, type Notice, type PushResult, type PushSender, type Subscription } from './push.ts';
+import { message, webPushSender, type Notice, type PushResult, type PushSender, type Subscription } from './push.ts';
 import { testApp } from './test-support.ts';
 
 const id = () => randomUUID();
@@ -72,6 +74,29 @@ describe('push subscriptions (SPEC §9)', () => {
       notification: { title: 'a', body: 'b', tag: 'c', navigate: 'https://ferment.example/b/1' },
     });
     expect(JSON.parse(message(notice, null))).toEqual(notice);
+  });
+
+  const { publicKey, privateKey } = webpush.generateVAPIDKeys();
+  const vapid = { publicKey, privateKey, subject: 'mailto:test@example.com' };
+  const device = { p256dh: publicKey, auth: Buffer.alloc(16).toString('base64url'), origin: null };
+  const notice = { title: 'a', body: 'b', url: '/', tag: 'c' };
+
+  it('gives up on a push service that never answers', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const silent = net.createServer(() => {});
+    await new Promise<void>((done) => void silent.listen(0, '127.0.0.1', done));
+    const endpoint = `https://127.0.0.1:${(silent.address() as net.AddressInfo).port}/x`;
+    expect(await webPushSender(vapid, 50)({ ...device, endpoint }, notice)).toBe('failed');
+    expect(errors).toHaveBeenCalledOnce();
+    errors.mockRestore();
+    silent.close();
+  });
+
+  it('asks for delivery at once', async () => {
+    const request = vi.spyOn(webpush, 'sendNotification').mockResolvedValue({ statusCode: 201, body: '', headers: {} });
+    expect(await webPushSender(vapid)({ ...device, endpoint: 'https://web.push.apple.com/a' }, notice)).toBe('sent');
+    expect(request.mock.calls[0]![2]).toMatchObject({ urgency: 'high', timeout: 10_000, TTL: 12 * 3600 });
+    request.mockRestore();
   });
 
   it('learns where the app is when a device registers again', async () => {
