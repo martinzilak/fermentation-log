@@ -65,6 +65,9 @@ async function writeAtomically(file: string, bytes: Uint8Array) {
   await fs.rename(tmp, file);
 }
 
+/** The one route that takes a form instead of JSON. */
+export const UPLOAD_PATH = /^\/api\/events\/[^/]+\/attachments$/;
+
 export function mediaRoutes(ctx: AppContext) {
   const { db } = ctx;
   const r = new Hono<AppEnv>();

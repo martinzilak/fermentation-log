@@ -8,7 +8,8 @@ import { ApiError, type AppContext } from './http.ts';
 import { batchRoutes } from './routes/batches.ts';
 import { exportRoutes } from './routes/export.ts';
 import { webPushSender, type PushSender } from './push.ts';
-import { mediaRoutes } from './routes/media.ts';
+import { sameOriginWrites } from './origin.ts';
+import { mediaRoutes, UPLOAD_PATH } from './routes/media.ts';
 import { pushRoutes } from './routes/push.ts';
 import { recipeRoutes } from './routes/recipes.ts';
 import { referenceRoutes } from './routes/reference.ts';
@@ -61,6 +62,7 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
   });
 
   app.use('*', tailscaleAuth(config, getPeer));
+  app.use('*', sameOriginWrites({ typeFor: (p) => (UPLOAD_PATH.test(p) ? 'multipart/form-data' : null) }));
 
   app.get('/api/me', (c) => c.json(c.get('user')));
   app.route('/api', batchRoutes(ctx));
