@@ -39,3 +39,4 @@ A pull makes two commits, one with extra lines at the end (`git-subtree-…`). G
 5. Tables the app's migrations must make: `settings (key PRIMARY KEY, value)` and `push_subscriptions (id, endpoint UNIQUE, p256dh, auth, created_at, updated_at, author, origin)`.
 6. Dockerfile: copy `src/base/deploy/entrypoint.sh` to a path of the app's own, and never change that path. Unraid's Tailscale hook takes over the entrypoint.
 7. `.github/workflows/image.yml`: check out, then `uses: ./src/base/deploy/image` with the workflow's token. It needs `packages: write`, `npm run typecheck`, `npm test` and `.nvmrc`.
+8. `deploy/unraid.xml`: a template of the app's own, without values for logins, keys or the tailnet's name. The image of a private repository is private too, so the NAS needs a login for it (`docker login ghcr.io`, with a token that has only `read:packages`). Unraid forgets that login at a restart, so keep a copy on its USB drive and restore it from `/boot/config/go`.
