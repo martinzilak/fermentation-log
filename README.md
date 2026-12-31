@@ -146,11 +146,11 @@ Everything lives in `/data`, which is `/mnt/user/appdata/ferment-log/` on the ho
 | `backups/ferment-preimport-*.db` | snapshot taken before each import run (last 5 kept) |
 | `backups/ferment-YYYYMMDD.db` | nightly snapshot (last 14 kept) |
 
-Older versions took a `ferment-startup-*.db` snapshot on every start. Nothing removes those any more; delete them by hand once you don't need them.
+Older versions took a `ferment-startup-*.db` snapshot on every start. Those stay, but no more are added: ten at most, a few MB in all.
 
 The Appdata Backup plugin can copy `backups/`, which holds consistent files, unlike the live `ferment.db` with its WAL.
 
-The nightly export and snapshot run at 03:00 in `TZ`. If the container was down then, they run when it next starts. Each export replaces the previous one whole, and deleted batches are left out of it (the snapshots still have them). The app's More → Export screen downloads the same files as a zip and shows when the nightly job last ran; a batch's More screen downloads that batch's `.md`.
+The nightly snapshot and export run at 03:00 in `TZ`, the snapshot first. If the container was down then, they run when it next starts. Each export replaces the previous one whole, and deleted batches are left out of it (the snapshots still have them). The app's More → Export screen downloads the same files as a zip and shows when the nightly job last ran; a batch's More screen downloads that batch's `.md`.
 
 **Restore:**
 

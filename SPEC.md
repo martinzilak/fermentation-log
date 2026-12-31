@@ -381,6 +381,7 @@ Assume imprecise input: a knuckle, a gloved finger, a wet finger, phone propped 
 - Read EXIF (`exifr`) for `taken_at` before resizing.
 - Resize client-side to a JPEG: long edge about 2048 px, plus a thumbnail of about 400 px. Upload both.
 - The server validates MIME type and size.
+- A photo opens over the whole screen, to pinch, drag and double-tap (`PhotoViewer.tsx`). The app itself doesn't zoom.
 - **Verify on a real iPhone** that HEIC captures decode and resize correctly; handle failure gracefully.
 
 ### 8.4 Voice notes
@@ -440,7 +441,7 @@ Assume imprecise input: a knuckle, a gloved finger, a wet finger, phone propped 
   - one `.md` file per batch
   - `all.json` (a full dump of every table)
   - a `media/` folder with copies or hard links
-- Nightly `VACUUM INTO DATA_DIR/backups/ferment-YYYYMMDD.db`, keeping the last 14.
+- Nightly `VACUUM INTO DATA_DIR/backups/ferment-YYYYMMDD.db`, keeping the last 14. It runs before the export, and neither failing stops the other.
 - Before a migration, `backups/ferment-schemaNNNN-YYYYMMDD.db`, named after the schema it holds, once a day per schema, keeping the last 10. A container that keeps restarting can't push the good ones out.
 - A snapshot is written as `next.db`, synced and then renamed, so a crash never leaves half a file that looks like a backup.
 - The server refuses to start on a database newer than its build, and names the snapshot that fits.
@@ -766,4 +767,5 @@ A sibling app on the same stack showed what was still missing here. Its files an
 - **Data:** snapshots before migrations only, no start on a newer database (§10.2), `/healthz` tests the database (§11), and only a healthy image becomes `ferment-log:previous` (README).
 - **Writes from other sites** are refused (§4).
 - **Updates** take over right away, and the reads kept on the phone have a version (§8.5).
+- **Photos** zoom in a viewer of their own, and the page no longer does (§8.3).
 - **`POST /api/push/unsubscribe`** replaces `DELETE /api/push/subscribe`.
