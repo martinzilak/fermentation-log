@@ -30,6 +30,13 @@ export async function pushState(publicKey: string | null): Promise<PushState> {
   return sub ? 'on' : 'off';
 }
 
+/** Tells the server about this device at every start, as an updated one may ask for more than it knew. */
+export async function renewPush(): Promise<void> {
+  if (!supported() || Notification.permission !== 'granted') return;
+  const sub = await current();
+  if (sub) await register(sub);
+}
+
 /** Call from a tap. Resolves to the state afterwards. */
 export async function enablePush(publicKey: string): Promise<PushState> {
   if ((await Notification.requestPermission()) !== 'granted') return Notification.permission === 'denied' ? 'denied' : 'off';
