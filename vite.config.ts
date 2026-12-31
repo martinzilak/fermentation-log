@@ -36,6 +36,13 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // `autoUpdate` with an injected script doesn't set these, and a new version would
+        // wait until the app is closed everywhere. Nothing reloads by itself; the next start is new.
+        // A page still running the old version is safe: its script is one file it has already
+        // loaded, and its unsent writes are in IndexedDB, which no worker touches. Keep it so:
+        // a script loaded later (`import()`) would be gone from the cache by then.
+        skipWaiting: true,
+        clientsClaim: true,
         // The app shell (SPEC §8.5). API reads are kept by the app itself
         // (src/web/lib/query.ts); photos never change, so they are cached here.
         navigateFallback: '/index.html',
