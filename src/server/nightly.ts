@@ -1,6 +1,6 @@
-// The nightly job (SPEC §10.2): at 03:00 local time, a full export to
-// DATA_DIR/exports/ and a VACUUM INTO snapshot in DATA_DIR/backups/, keeping
-// the last 14. A night missed while the server was down runs on start-up.
+// The nightly job (SPEC §10.2): at 03:00 local time, a VACUUM INTO snapshot in
+// DATA_DIR/backups/, keeping the last 14, and a full export to
+// DATA_DIR/exports/. A night missed while the server was down runs on start-up.
 import fs from 'node:fs';
 import path from 'node:path';
 import { localDate } from '../shared/calc.ts';
@@ -81,12 +81,16 @@ export function missedNightly(now: Date, timeZone: string, dataDir: string): boo
 }
 
 export function runNightly({ db, dataDir, mediaDir, timeZone }: NightlyDeps, now = new Date()): void {
+  // The backup first, as it matters most; neither may cost the other.
   try {
-    const files = writeExport({ db, mediaDir, timeZone, now }, path.join(dataDir, 'exports'));
-    const backup = nightlyBackup(db, dataDir, localDate(now.toISOString(), timeZone));
-    console.log(`Nightly: exported ${files} files, backup ${backup}`);
+    console.log(`Nightly backup: ${nightlyBackup(db, dataDir, localDate(now.toISOString(), timeZone))}`);
   } catch (err) {
-    console.error('Nightly export or backup failed:', err);
+    console.error('Nightly backup failed:', err);
+  }
+  try {
+    console.log(`Nightly export: ${writeExport({ db, mediaDir, timeZone, now }, path.join(dataDir, 'exports'))} files`);
+  } catch (err) {
+    console.error('Nightly export failed:', err);
   }
 }
 

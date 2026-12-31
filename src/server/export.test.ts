@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { snapshot } from './backup.ts';
 import { migrate, openDb, type DB } from './db.ts';
@@ -222,6 +222,24 @@ describe('nightly export and backups (SPEC §10.2)', () => {
     expect(fs.readdirSync(path.join(dir, 'exports')).sort()).toEqual(['all.json', 'batch-004.md', 'media']);
     expect(fs.readdirSync(path.join(dir, 'backups'))).toEqual(['ferment-20261029.db']);
     expect(fs.existsSync(path.join(dir, 'exports.next')) || fs.existsSync(path.join(dir, 'exports.old'))).toBe(false);
+  });
+
+  it('backs up although the export fails, and the other way round', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const run = () => runNightly({ db, dataDir: dir, mediaDir: path.join(dir, 'media'), timeZone: TZ }, new Date(opts.now));
+    const backup = path.join(dir, 'backups', 'ferment-20261029.db');
+    db.exec('ALTER TABLE batches RENAME TO gone');
+    run();
+    expect(fs.existsSync(backup)).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'exports'))).toBe(false);
+
+    db.exec('ALTER TABLE gone RENAME TO batches');
+    fs.rmSync(path.join(dir, 'backups'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'backups'), 'in the way');
+    run();
+    expect(fs.existsSync(path.join(dir, 'exports', 'batch-004.md'))).toBe(true);
+    expect(errors.mock.calls.map(([text]) => text)).toEqual(['Nightly export failed:', 'Nightly backup failed:']);
+    errors.mockRestore();
   });
 
   it('hard-links media into the export', () => {
