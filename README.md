@@ -28,55 +28,25 @@ npm 11 runs only allow-listed install scripts (`allowScripts` in `package.json`)
 
 ## Deploying
 
-The image is **built on the Unraid server itself** from this repo's `Dockerfile`. No SSH and no registry are needed.
+Every push to `main` runs the tests on GitHub and publishes the image `ghcr.io/martinzilak/fermentation-log`, tagged `latest` and with the commit (`.github/workflows/image.yml`, about 3 minutes; the repo's **Actions** tab shows it). A failed test publishes nothing.
 
-- Unraid is x86_64 and a Mac is usually arm64, so building on the NAS avoids slow emulated cross-builds.
-- The repo is public, so the NAS needs no Git credentials.
-- Unraid's updater recreates the container from its template, which keeps the "Use Tailscale" hook. A plain `docker run` would lose it.
+Then, on Unraid's **Docker** page: **Check for Updates**, and **apply update** next to `ferment-log`. Updates are manual on purpose: nothing goes live in the middle of a weighing session. Don't turn on automatic updates for it.
 
-Each deploy has two steps:
+Unraid recreates the container from its template, which keeps the "Use Tailscale" hook and the settings. A plain `docker run` would lose them. The container is fine when it says **healthy**, which includes that the database can be written.
 
-1. **On the Mac:** run `git push`.
-2. **On the NAS:** run the **ferment-log deploy** user script.
-
-The user script (`scripts/nas-bootstrap.sh`) makes a fresh shallow clone of `main` in `/tmp/ferment-log-build`, which is RAM-backed so nothing is written to the array. It then runs `scripts/deploy-nas.sh` from that clone. That script:
-
-- builds `ferment-log:latest`, labelled with the commit, and keeps the image that was running as `ferment-log:previous`, if it was healthy, so a second try after a bad deploy doesn't replace the good one;
-- runs Unraid's `update_container`;
-- checks that the container runs the new image and becomes healthy, which includes that the database can be written.
-
-The deploy logic ships with the repo, so the user script itself never needs updating. Deploys are manual on purpose: nothing goes live in the middle of a weighing session.
-
-Keep the image name unqualified (`ferment-log:latest`). Unraid's updater tries a pull first, and an unqualified name resolves to Docker Hub's reserved `library/` namespace, which nobody else can publish to.
+Until the switch to images is confirmed on the NAS, the old way still works too: set **Repository** back to `ferment-log:latest` and run the **ferment-log deploy** user script (`scripts/`).
 
 **Never commit secrets or anything specific to your setup.** That covers `ALLOWED_LOGINS`, the real tailnet name and the VAPID keys: they go in the Unraid template's variables. Data stays in `/data` on the NAS.
 
 ## Unraid setup (first time)
 
 1. **Tailnet DNS settings:** in the Tailscale admin console under **DNS**, enable **MagicDNS** and **HTTPS Certificates**. Without them, Serve can't get a certificate, and Unraid starts the container without Tailscale ("Enable MagicDNS and HTTPS on your Tailscale account"). Pick the tailnet name first if you want to change it, because the app's URL contains it. The certificates are publicly logged, so the tailnet name and the `ferment` hostname become public; the app itself stays reachable only from the tailnet.
-2. **Check git:** in the web terminal (the `>_` icon), run `git --version`. Unraid 7 includes git in the base OS.
-3. **User script:** install the **User Scripts** plugin from Community Applications. Then go to **Settings → User Scripts → Add New Script**, name it `ferment-log deploy`, and paste in the contents of `scripts/nas-bootstrap.sh`. Without the plugin, you can paste the same script into the web terminal instead.
-4. **First build:** click **Run Script** on `ferment-log deploy`. It builds the image, then says there is no container yet.
-5. **Create the container:** in the Unraid UI, go to **Docker → Add Container** and use these settings:
-
-   | Setting | Value |
-   |---|---|
-   | Name | `ferment-log` |
-   | Repository | `ferment-log:latest` |
-   | Network Type | `bridge` |
-   | Use Tailscale | **On** |
-   | Tailscale Hostname | `ferment` |
-   | Tailscale Serve | **Serve**, port `3000` |
-   | Tailscale State Directory (advanced) | `/data/.tailscale_state` |
-   | WebUI | `http://[IP]:[PORT:3000]/` |
-   | Port mappings | **none.** Do not add one. |
-   | Path | Container `/data` → Host `/mnt/user/appdata/ferment-log/` |
-   | Variable `ALLOWED_LOGINS` | e.g. `you@example.com,friend@example.com` |
-   | Variable `TZ` | `Europe/Bratislava` |
-
-   Optional variables: `PUID` / `PGID` (default `99` / `100`, Unraid's nobody:users).
-6. **Apply:** when the hook starts, it downloads Tailscale, so the first start needs outbound internet. The container log then shows a Tailscale login link. Open it and approve the device on your tailnet.
-7. **Check the updater:** run the user script once more. It should finish with `ferment-log is healthy`. This confirms that Unraid's updater accepts a locally built image (see below).
+2. **Copy the template:** in the web terminal (the `>_` icon), run this. On a NAS that already has the container, don't: it would replace your settings.
+   ```sh
+   curl -fL https://raw.githubusercontent.com/martinzilak/fermentation-log/main/deploy/unraid.xml -o /boot/config/plugins/dockerMan/templates-user/my-ferment-log.xml
+   ```
+3. **Create the container:** go to **Docker → Add Container**, choose `ferment-log` under **Template**, and fill in `ALLOWED_LOGINS` (e.g. `you@example.com,friend@example.com`). Check that **Use Tailscale** is on, with hostname `ferment`, **Serve** on port `3000` and the state directory `/data/.tailscale_state` (advanced view). Add **no port mappings**. Optional variables: `PUID` / `PGID` (default `99` / `100`, Unraid's nobody:users).
+4. **Apply:** when the hook starts, it downloads Tailscale, so the first start needs outbound internet. The container log then shows a Tailscale login link. Open it and approve the device on your tailnet.
 
 ### Reminders (M6)
 
@@ -87,26 +57,12 @@ Reminders are Web Push notifications, so the server needs a VAPID key pair and o
 3. **Keep the keys:** new keys mean every phone has to enable reminders again.
 4. **On the phone:** see [iPhone](#iphone).
 
-### If the updater ignores local images
-
-If the deploy stops with "still runs the old image", Unraid's `update_container` did not recreate the container from the local tag. In that case, run a registry on the NAS that is reachable only from the host itself. Docker allows plain HTTP for `localhost` registries without extra config.
-
-- Add a `registry:2` container with Extra Parameters `-p 127.0.0.1:5000:5000`.
-- Set the template's Repository to `localhost:5000/ferment-log:latest`.
-- In `scripts/deploy-nas.sh`, set `IMAGE` to the same name and add a `docker push "$IMAGE"` after the build.
-
-The updater's pull then succeeds.
-
 ### Rollback
 
-In the web terminal:
-
-```sh
-docker tag ferment-log:previous ferment-log:latest
-/usr/bin/php -q /usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container ferment-log
-```
-
-You can also `git revert` the bad commit, push, and run the user script. If the newer version had changed the database, the older one refuses to start, and the container's log names the backup to restore (see below). Builds from before this check (those that know only schema 8) start on it all the same, which is fine: 0009 only adds a column.
+1. Find the last good version's commit, the first 7 characters, under [Packages](https://github.com/martinzilak/fermentation-log/pkgs/container/fermentation-log) or in `git log`.
+2. On Unraid's **Docker** page, click `ferment-log` → **Edit**, change **Repository** to `ghcr.io/martinzilak/fermentation-log:<commit>`, and **Apply**.
+3. If the newer version had changed the database, the older one refuses to start, and the container's log names the backup to restore (see [Data, backups and restore](#data-backups-and-restore)). Builds that know only schema 8 start all the same, which is fine: 0009 only adds a column.
+4. Once a fixed version is out, change **Repository** back to `:latest`, **Apply**, and then **apply update** as well: Unraid may still have the bad `latest`.
 
 ## Milestone 0 checks
 

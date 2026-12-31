@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- Unraid template for a new install (README → Unraid setup). Fill in the empty values in Unraid, never here. -->
+<Container version="2">
+  <Name>ferment-log</Name>
+  <Repository>ghcr.io/martinzilak/fermentation-log:latest</Repository>
+  <Registry>https://github.com/martinzilak/fermentation-log/pkgs/container/fermentation-log</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://github.com/martinzilak/fermentation-log</Project>
+  <Overview>Logs fermented chilli sauce batches. Reachable only through Tailscale Serve, so it has no port mappings, on purpose.</Overview>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/martinzilak/fermentation-log/main/src/web/public/icon-192.png</Icon>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/ferment-log/" Mode="rw" Description="Database, photos, backups and exports" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/ferment-log/</Config>
+  <Config Name="ALLOWED_LOGINS" Target="ALLOWED_LOGINS" Default="" Mode="" Description="Tailscale logins that may use the app, separated by commas" Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="TZ" Target="TZ" Default="Europe/Bratislava" Mode="" Description="Time zone for dates and reminders" Type="Variable" Display="always" Required="true" Mask="false">Europe/Bratislava</Config>
+  <Config Name="VAPID_PUBLIC_KEY" Target="VAPID_PUBLIC_KEY" Default="" Mode="" Description="For reminders: set all three VAPID values or none" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="VAPID_PRIVATE_KEY" Target="VAPID_PRIVATE_KEY" Default="" Mode="" Description="For reminders" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="VAPID_SUBJECT" Target="VAPID_SUBJECT" Default="" Mode="" Description="For reminders: mailto: and your address" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <TailscaleEnabled>true</TailscaleEnabled>
+  <TailscaleHostname>ferment</TailscaleHostname>
+  <TailscaleServe>serve</TailscaleServe>
+  <TailscaleServePort>3000</TailscaleServePort>
+  <TailscaleStateDir>/data/.tailscale_state</TailscaleStateDir>
+</Container>
