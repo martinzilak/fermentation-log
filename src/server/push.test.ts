@@ -48,7 +48,7 @@ describe('push subscriptions (SPEC §9)', () => {
     const fake = fakeSender({ 'https://web.push.apple.com/gone': 'gone' });
     t = testApp(undefined, undefined, undefined, fake.send);
     const a = 'https://web.push.apple.com/a';
-    expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: a, keys })).status).toBe(201);
+    expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: a, keys })).status).toBe(200);
     expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: a, keys: { ...keys, auth: 'newSecret' } })).status).toBe(200);
     expect(t.db.prepare('SELECT auth FROM push_subscriptions').pluck().all()).toEqual(['newSecret']);
     expect((await t.call('POST', '/api/push/subscribe', { id: id(), endpoint: 'http://insecure.example/a', keys })).status).toBe(400);
@@ -61,7 +61,7 @@ describe('push subscriptions (SPEC §9)', () => {
     expect((await t.call('POST', '/api/push/test', { endpoint: gone })).body).toEqual({ sent: false });
     expect(t.db.prepare('SELECT endpoint FROM push_subscriptions').pluck().all()).toEqual([a]);
 
-    expect((await t.call('DELETE', '/api/push/subscribe', { endpoint: a })).status).toBe(204);
+    expect((await t.call('POST', '/api/push/unsubscribe', { endpoint: a })).status).toBe(200);
     expect(t.db.prepare('SELECT COUNT(*) FROM push_subscriptions').pluck().get()).toBe(0);
   });
 

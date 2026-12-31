@@ -12,6 +12,7 @@ import { mediaRoutes } from './routes/media.ts';
 import { pushRoutes } from './routes/push.ts';
 import { recipeRoutes } from './routes/recipes.ts';
 import { referenceRoutes } from './routes/reference.ts';
+import { reminderRoutes } from './routes/reminders.ts';
 import { webRoutes } from './routes/web.ts';
 
 const defaultPeer: PeerResolver = (c) => getConnInfo(c).remote.address;
@@ -58,7 +59,8 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
   app.route('/api', referenceRoutes(ctx));
   app.route('/api', exportRoutes(ctx));
   app.route('/api', recipeRoutes(ctx));
-  app.route('/api', pushRoutes(ctx));
+  app.route('/api', reminderRoutes(ctx));
+  app.route('/api', pushRoutes(ctx, { title: 'Fermentation Log', body: 'Reminders work on this device.' }));
   app.route('/', mediaRoutes(ctx));
 
   if (webDir) app.route('/', webRoutes(webDir));

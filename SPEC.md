@@ -493,8 +493,11 @@ All routes are under `/api` and are JSON unless noted. Every route requires an a
 - `GET /api/batches/:id/export.md`
 
 **Push (M6)**
+- `GET /api/push` → `{ public_key }` (null without VAPID keys)
 - `POST /api/push/subscribe`
-- `DELETE /api/push/subscribe`
+- `POST /api/push/unsubscribe`
+- `POST /api/push/test`
+- `GET`/`PUT /api/reminders` (the whole list, §15.11)
 
 All `POST` routes accept the client-generated `id` and are idempotent: a repeated `id` returns the existing record.
 

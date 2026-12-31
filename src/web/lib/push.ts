@@ -53,7 +53,7 @@ export async function enablePush(publicKey: string): Promise<PushState> {
 export async function disablePush(): Promise<void> {
   const sub = await current();
   if (!sub) return;
-  await api.del('/api/push/subscribe', { endpoint: sub.endpoint });
+  await api.post('/api/push/unsubscribe', { endpoint: sub.endpoint });
   await sub.unsubscribe();
 }
 
