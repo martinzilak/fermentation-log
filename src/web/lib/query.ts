@@ -9,6 +9,7 @@ import { HttpError } from './errors.ts';
 import { todayIso } from './format.ts';
 import { t } from './i18n.ts';
 import { idbDelete, idbEntries, idbPut } from './idb.ts';
+import { keptKey, keptUrl } from './kept.ts';
 import type { Op } from './outbox.ts';
 import { overlay, type OverlayContext } from './overlay.ts';
 import { onSent, outbox } from './sync.ts';
@@ -53,13 +54,13 @@ export async function refresh(url: string): Promise<void> {
     const data = await api.get(url);
     if (cache.get(url)?.seq !== mine) return;
     set(url, { data, error: undefined, loading: false, dataSeq: mine });
-    void idbPut('reads', data, url);
+    void idbPut('reads', data, keptKey(url));
   } catch (error) {
     if (cache.get(url)?.seq !== mine) return;
     // Gone on the server: forget it. Out of reach: keep showing what we had.
     if (error instanceof HttpError && error.status === 404) {
       set(url, { data: undefined, error, loading: false });
-      void idbDelete('reads', url);
+      void idbDelete('reads', keptKey(url));
     } else set(url, { error, loading: false });
   }
 }
@@ -77,10 +78,12 @@ export function prefetch(): void {
   for (const url of REFERENCE) if (!observers.get(url)) void refresh(url);
 }
 
-/** Loads the responses kept from earlier sessions; call before the first render. */
+/** Loads the responses kept from earlier sessions, but not those of another version (kept.ts); call before the first render. */
 export async function hydrate(): Promise<void> {
-  for (const [url, data] of await idbEntries('reads')) {
-    if (typeof url === 'string' && !cache.has(url)) cache.set(url, { data, seq: 0, dataSeq: 0, loading: false });
+  for (const [key, data] of await idbEntries('reads')) {
+    const url = keptUrl(String(key));
+    if (url === null) void idbDelete('reads', key);
+    else if (!cache.has(url)) cache.set(url, { data, seq: 0, dataSeq: 0, loading: false });
   }
 }
 
