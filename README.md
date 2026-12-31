@@ -28,7 +28,7 @@ npm run base:push           # show what would be sent
 npm run base:push -- --yes  # send it
 ```
 
-A pull makes two commits, one with extra lines at the end (`git-subtree-…`). Git needs them for the next pull, so leave them as they are, and don't rebase over them.
+A pull or a push leaves two commits in the app, one with extra lines at the end (`git-subtree-…`). Git needs them for the next pull, so leave them as they are, and don't rebase over them.
 
 ## Starting a new app
 
