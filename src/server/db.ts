@@ -96,3 +96,13 @@ export function migrate(db: DB, migrations: Migration[] = readMigrations()): str
   }
   return pending.map((m) => m.name);
 }
+
+/** Throws when the database can't be written (read-only volume, stuck lock). Leaves nothing behind. */
+export function checkWritable(db: DB): void {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('healthz', '') ON CONFLICT (key) DO NOTHING").run();
+  } finally {
+    db.exec('ROLLBACK');
+  }
+}

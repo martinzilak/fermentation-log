@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { snapshot } from './backup.ts';
 import { evaluateRecipe, type RecipeLine } from '../shared/recipe.ts';
-import { migrate, openDb, readMigrations } from './db.ts';
+import { checkWritable, migrate, openDb, readMigrations } from './db.ts';
 import { recipeView } from './routes/recipes.ts';
 
 let dir: string;
@@ -154,6 +155,21 @@ describe('migration 0004 (normalized ingredients)', () => {
     expect(planned.slice(0, 8)).toEqual([800, 80, 100, 980, 58.8, 120, 150, 30]);
     expect(db.prepare("SELECT COUNT(*) FROM recipe_lines WHERE catalog_id IS NULL AND variety_id IS NULL").pluck().get()).toBe(0);
     db.close();
+  });
+});
+
+describe('checkWritable', () => {
+  it('passes without leaving a trace, and throws on a read-only database', () => {
+    const file = path.join(dir, 'ferment.db');
+    const db = openDb(file);
+    migrate(db);
+    checkWritable(db);
+    checkWritable(db);
+    expect(db.prepare("SELECT COUNT(*) FROM settings WHERE key = 'healthz'").pluck().get()).toBe(0);
+    db.close();
+    const readonly = new Database(file, { readonly: true });
+    expect(() => checkWritable(readonly)).toThrow();
+    readonly.close();
   });
 });
 

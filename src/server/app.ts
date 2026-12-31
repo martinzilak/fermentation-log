@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { tailscaleAuth, type AppEnv, type PeerResolver } from './auth.ts';
 import type { Config } from './config.ts';
-import type { DB } from './db.ts';
+import { checkWritable, type DB } from './db.ts';
 import { ApiError, type AppContext } from './http.ts';
 import { batchRoutes } from './routes/batches.ts';
 import { exportRoutes } from './routes/export.ts';
@@ -50,7 +50,15 @@ export function createApp({ config, db, mediaDir, webDir, getPeer = defaultPeer,
   const ctx: AppContext = { config, db, mediaDir, now, push: push === undefined ? (config.vapid ? webPushSender(config.vapid) : null) : push };
   const app = new Hono<AppEnv>();
 
-  app.get('/healthz', (c) => c.text('ok'));
+  app.get('/healthz', (c) => {
+    try {
+      checkWritable(db);
+      return c.text('ok');
+    } catch (err) {
+      console.error('Health check failed:', (err as Error).message);
+      return c.text('database not writable', 503);
+    }
+  });
 
   app.use('*', tailscaleAuth(config, getPeer));
 

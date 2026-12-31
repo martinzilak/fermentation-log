@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { decodeHeaderName, isLoopback } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { testApp } from './test-support.ts';
@@ -35,6 +35,18 @@ describe('auth', () => {
     const res = await appWithPeer('192.168.1.50').request('/healthz');
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('ok');
+  });
+
+  it('fails /healthz when the database can’t be written', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = testApp(prodEnv, () => '127.0.0.1');
+    t.db.pragma('query_only = ON');
+    expect((await t.call('GET', '/healthz')).status).toBe(503);
+    t.db.pragma('query_only = OFF');
+    expect((await t.call('GET', '/healthz')).status).toBe(200);
+    expect(errors).toHaveBeenCalledOnce();
+    errors.mockRestore();
+    t.cleanup();
   });
 
   it('returns the Serve identity from a loopback peer', async () => {
