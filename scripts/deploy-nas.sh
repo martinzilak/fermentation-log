@@ -12,16 +12,21 @@ UPDATER="/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_contain
 REV="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 echo "==> Building $IMAGE ($REV)"
-# Keep the running image as :previous for a manual rollback.
-docker image inspect "$IMAGE" >/dev/null 2>&1 && docker tag "$IMAGE" "$REPO:previous"
+running=$(docker container inspect -f '{{.Image}}' "$CONTAINER" 2>/dev/null || true)
+health=$(docker container inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$CONTAINER" 2>/dev/null || true)
 docker build --label "org.opencontainers.image.revision=$REV" -t "$IMAGE" "$SRC"
+# Keep the image that runs now as :previous for a manual rollback, but only a
+# healthy one: a second try after a bad deploy must not replace the good one.
+if [ "$health" = healthy ] && [ "$running" != "$(docker image inspect -f '{{.Id}}' "$IMAGE")" ]; then
+  docker tag "$running" "$REPO:previous"
+fi
 
 if ! docker container inspect "$CONTAINER" >/dev/null 2>&1; then
   echo "==> Image built. No container named $CONTAINER yet: create it once in the Unraid UI (see README), then run this again."
   exit 0
 fi
 
-echo "==> Recreating $CONTAINER from its Unraid template (the server takes a VACUUM INTO backup on start)"
+echo "==> Recreating $CONTAINER from its Unraid template (the server backs up the database before a migration)"
 /usr/bin/php -q "$UPDATER" "$CONTAINER" >/dev/null || true
 
 echo "==> Checking the container runs the new image"
