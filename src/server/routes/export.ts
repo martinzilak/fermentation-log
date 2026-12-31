@@ -5,9 +5,9 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { localDate } from '../../shared/calc.ts';
 import type { AppEnv } from '../auth.ts';
-import { lastNightlyBackup } from '../backup.ts';
 import { exportBatch, exportFiles, type ExportContext } from '../export.ts';
 import { ApiError, type AppContext } from '../http.ts';
+import { lastNightly } from '../nightly.ts';
 import { zip } from '../zip.ts';
 
 const attachment = (name: string) => `attachment; filename="${name}"`;
@@ -57,7 +57,7 @@ export function exportRoutes(ctx: AppContext) {
     const exported = path.join(ctx.config.dataDir, 'exports', 'all.json');
     return c.json({
       last_export_at: fs.existsSync(exported) ? fs.statSync(exported).mtime.toISOString() : null,
-      last_backup_on: lastNightlyBackup(path.join(ctx.config.dataDir, 'backups')),
+      last_backup_on: lastNightly(ctx.config.dataDir),
     });
   });
 

@@ -158,21 +158,17 @@ describe('migration 0004 (normalized ingredients)', () => {
 });
 
 describe('snapshot', () => {
-  it('writes a readable copy and keeps only the newest N', () => {
+  it('writes a readable copy, keeps only the newest and leaves other files alone', () => {
     const db = openDb(path.join(dir, 'ferment.db'));
     migrate(db);
     const backups = path.join(dir, 'backups');
-    for (let i = 0; i < 5; i++) {
-      snapshot(db, backups, 'ferment-startup', 3, new Date(Date.UTC(2026, 9, 29, 12, 0, i)));
-    }
-    const files = fs.readdirSync(backups).sort();
-    expect(files).toEqual([
-      'ferment-startup-20261029-120002.db',
-      'ferment-startup-20261029-120003.db',
-      'ferment-startup-20261029-120004.db',
-    ]);
-    const copy = openDb(path.join(backups, files[2]!));
-    expect(copy.prepare("SELECT value FROM settings WHERE key = 'target_salt_pct'").pluck().get()).toBe('3.0');
+    fs.mkdirSync(backups);
+    // What a crash halfway leaves.
+    for (const name of ['next.db', 'mine.db']) fs.writeFileSync(path.join(backups, name), 'x');
+    for (let i = 1; i <= 5; i++) snapshot(db, backups, `ferment-${i}.db`, { like: /^ferment-\d\.db$/, keep: 3 });
+    expect(fs.readdirSync(backups).sort()).toEqual(['ferment-3.db', 'ferment-4.db', 'ferment-5.db', 'mine.db']);
+    const copy = openDb(path.join(backups, 'ferment-5.db'));
+    expect(copy.prepare('SELECT COUNT(*) FROM schema_migrations').pluck().get()).toBe(readMigrations().length);
     copy.close();
     db.close();
   });

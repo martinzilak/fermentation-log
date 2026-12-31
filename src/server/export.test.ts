@@ -5,12 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { nightlyBackup, snapshot } from './backup.ts';
+import { snapshot } from './backup.ts';
 import { migrate, openDb, type DB } from './db.ts';
 import { findEntry } from './entries.ts';
 import { exportBatch, exportFiles, writeExport, type ExportContext } from './export.ts';
 import { importBatchFile, notesFromBody, parseBatchFile } from './import.ts';
-import { missedNightly, nextNightly, runNightly } from './nightly.ts';
+import { missedNightly, nextNightly, nightlyBackup, runNightly } from './nightly.ts';
 import { testApp, unzip } from './test-support.ts';
 
 const SEED_DIR = fileURLToPath(new URL('../../seed', import.meta.url));
@@ -194,23 +194,22 @@ describe('nightly export and backups (SPEC §10.2)', () => {
   });
 
   it('notices a night missed while the server was down', () => {
-    const backups = path.join(dir, 'backups');
-    expect(missedNightly(new Date('2026-10-29T10:00:00Z'), TZ, backups)).toBe(true);
-    nightlyBackup(db, backups, '2026-10-29', 14);
-    expect(missedNightly(new Date('2026-10-29T10:00:00Z'), TZ, backups)).toBe(false);
-    expect(missedNightly(new Date('2026-10-30T01:00:00Z'), TZ, backups)).toBe(false);
-    expect(missedNightly(new Date('2026-10-30T03:00:00Z'), TZ, backups)).toBe(true);
+    expect(missedNightly(new Date('2026-10-29T10:00:00Z'), TZ, dir)).toBe(true);
+    nightlyBackup(db, dir, '2026-10-29');
+    expect(missedNightly(new Date('2026-10-29T10:00:00Z'), TZ, dir)).toBe(false);
+    expect(missedNightly(new Date('2026-10-30T01:00:00Z'), TZ, dir)).toBe(false);
+    expect(missedNightly(new Date('2026-10-30T03:00:00Z'), TZ, dir)).toBe(true);
   });
 
   it('keeps the last 14 nightly backups and leaves the other snapshots alone', () => {
     const backups = path.join(dir, 'backups');
-    snapshot(db, backups, 'ferment-startup', 10, new Date(opts.now));
-    for (let day = 1; day <= 16; day++) nightlyBackup(db, backups, `2026-10-${String(day).padStart(2, '0')}`, 14);
+    snapshot(db, backups, 'ferment-schema0008-20261029.db', { like: /^ferment-schema/, keep: 10 });
+    for (let day = 1; day <= 16; day++) nightlyBackup(db, dir, `2026-10-${String(day).padStart(2, '0')}`);
     const files = fs.readdirSync(backups).sort();
     expect(files).toHaveLength(15);
     expect(files[0]).toBe('ferment-20261003.db');
     expect(files.at(-2)).toBe('ferment-20261016.db');
-    expect(files.at(-1)).toMatch(/^ferment-startup-/);
+    expect(files.at(-1)).toBe('ferment-schema0008-20261029.db');
   });
 
   it('writes the export and a backup, replacing the previous export whole', () => {

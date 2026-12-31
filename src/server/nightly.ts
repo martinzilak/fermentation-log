@@ -1,14 +1,16 @@
 // The nightly job (SPEC §10.2): at 03:00 local time, a full export to
 // DATA_DIR/exports/ and a VACUUM INTO snapshot in DATA_DIR/backups/, keeping
 // the last 14. A night missed while the server was down runs on start-up.
+import fs from 'node:fs';
 import path from 'node:path';
 import { localDate } from '../shared/calc.ts';
-import { lastNightlyBackup, nightlyBackup } from './backup.ts';
+import { backupsDir, snapshot } from './backup.ts';
 import type { DB } from './db.ts';
 import { writeExport } from './export.ts';
 
 export const NIGHTLY_HOUR = 3;
-export const NIGHTLY_BACKUPS_KEPT = 14;
+const KEPT = 14;
+const SNAPSHOT = /^ferment-(\d{4})(\d{2})(\d{2})\.db$/;
 
 export interface NightlyDeps {
   db: DB;
@@ -56,19 +58,33 @@ export function nextNightly(now: Date, timeZone: string): Date {
   return new Date(instant(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), NIGHTLY_HOUR, timeZone));
 }
 
+/** The nightly snapshot for a local date (YYYY-MM-DD). Returns its name. */
+export function nightlyBackup(db: DB, dataDir: string, date: string): string {
+  const name = `ferment-${date.replaceAll('-', '')}.db`;
+  snapshot(db, backupsDir(dataDir), name, { like: SNAPSHOT, keep: KEPT });
+  return name;
+}
+
+/** The local date of the newest nightly snapshot, if any. */
+export function lastNightly(dataDir: string): string | null {
+  if (!fs.existsSync(backupsDir(dataDir))) return null;
+  const days = fs.readdirSync(backupsDir(dataDir)).flatMap((f) => SNAPSHOT.exec(f)?.slice(1).join('-') ?? []);
+  return days.sort().at(-1) ?? null;
+}
+
 /** Whether tonight's run (the latest NIGHTLY_HOUR:00 already past) has no snapshot. */
-export function missedNightly(now: Date, timeZone: string, backupsDir: string): boolean {
+export function missedNightly(now: Date, timeZone: string, dataDir: string): boolean {
   const w = wallClock(now.getTime(), timeZone);
   const due = w.hour >= NIGHTLY_HOUR ? localDate(now.toISOString(), timeZone) : localDate(new Date(now.getTime() - 86_400_000).toISOString(), timeZone);
-  const last = lastNightlyBackup(backupsDir);
+  const last = lastNightly(dataDir);
   return last === null || last < due;
 }
 
 export function runNightly({ db, dataDir, mediaDir, timeZone }: NightlyDeps, now = new Date()): void {
   try {
     const files = writeExport({ db, mediaDir, timeZone, now }, path.join(dataDir, 'exports'));
-    const backup = nightlyBackup(db, path.join(dataDir, 'backups'), localDate(now.toISOString(), timeZone), NIGHTLY_BACKUPS_KEPT);
-    console.log(`Nightly: exported ${files} files, backup ${path.basename(backup)}`);
+    const backup = nightlyBackup(db, dataDir, localDate(now.toISOString(), timeZone));
+    console.log(`Nightly: exported ${files} files, backup ${backup}`);
   } catch (err) {
     console.error('Nightly export or backup failed:', err);
   }
@@ -84,7 +100,7 @@ export function startNightly(deps: NightlyDeps): () => void {
     }, nextNightly(new Date(), deps.timeZone).getTime() - Date.now());
     timer.unref();
   };
-  if (missedNightly(new Date(), deps.timeZone, path.join(deps.dataDir, 'backups'))) runNightly(deps);
+  if (missedNightly(new Date(), deps.timeZone, deps.dataDir)) runNightly(deps);
   schedule();
   return () => clearTimeout(timer);
 }

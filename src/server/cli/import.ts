@@ -3,9 +3,9 @@
 // numbers are skipped unless --force replaces them. A snapshot is taken first.
 import fs from 'node:fs';
 import path from 'node:path';
-import { snapshot } from '../backup.ts';
-import { migrate, openDb } from '../db.ts';
+import { backupsDir, snapshot } from '../backup.ts';
 import { ImportError, importBatchFile } from '../import.ts';
+import { prepareDb } from '../startup.ts';
 
 const args = process.argv.slice(2);
 let force = false;
@@ -33,15 +33,14 @@ if (files.length === 0) {
 }
 
 const dataDir = path.resolve(process.env.DATA_DIR || '/data');
-fs.mkdirSync(dataDir, { recursive: true });
-const dbFile = path.join(dataDir, 'ferment.db');
-const existed = fs.existsSync(dbFile);
-const db = openDb(dbFile);
+const existed = fs.existsSync(path.join(dataDir, 'ferment.db'));
+const db = prepareDb('ferment', dataDir, new Date());
 if (existed) {
-  const file = snapshot(db, path.join(dataDir, 'backups'), 'ferment-preimport', 5);
-  console.log(`Backup: ${path.basename(file)}`);
+  const time = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const name = `ferment-preimport-${time}.db`;
+  snapshot(db, backupsDir(dataDir), name, { like: /^ferment-preimport-\d{8}-\d{6}\.db$/, keep: 5 });
+  console.log(`Backup: ${name}`);
 }
-migrate(db);
 
 let failed = false;
 for (const file of files) {
