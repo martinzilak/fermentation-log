@@ -40,7 +40,7 @@ Read this whole file before writing code. Work milestone by milestone (§11). As
   - `ferment.db` (SQLite, WAL mode)
   - `media/` (photos and voice notes)
   - `exports/` (nightly export, §10)
-  - `backups/` (nightly `VACUUM INTO` snapshot, so the host's Appdata Backup job copies a consistent file)
+  - `backups/` (`VACUUM INTO` snapshots, nightly and before a migration, §10.2, so the host's Appdata Backup job copies a consistent file)
 - **Outbound internet:** needed only for Web Push in M6 (HTTPS to `*.push.apple.com`).
 
 ### 3.1 Milestone 0 must verify (deployment spike)
@@ -67,6 +67,7 @@ Unraid's documentation says the Tailscale integration does not work with every c
 - Tailscale does not populate identity headers for traffic from **tagged** client devices. If a phone gets 403 with no header, the README should mention this as the first thing to check.
 - **Dev mode:** `DEV_USER=<login>` makes the server act as that user without headers, from any peer. The server must refuse to start if `DEV_USER` is set while `NODE_ENV=production`.
 - Every write records `author` (the login) and `created_at`.
+- **Cross-site writes are refused.** Serve adds the identity to every request from an allowed device, including one a hostile page makes. A write whose `Origin` is another host gets `403`, and a body that isn't JSON gets `415`. Only the upload route takes multipart, and there the `Origin` check is the protection. No CORS headers are sent.
 
 ## 5. Tech stack — **Decided** (versions: use current stable releases)
 
@@ -391,21 +392,29 @@ Assume imprecise input: a knuckle, a gloved finger, a wet finger, phone propped 
 ### 8.5 Connectivity (online-first with an outbox)
 
 - The service worker caches the app shell so the app opens without the server.
+- **A new version** takes over as soon as it is downloaded; nothing reloads by itself, and the next start is new. This is safe for a page still running the old version, even with unsent writes: its script is one file it has already loaded, and the outbox is in IndexedDB, which no worker touches. A script loaded later (`import()`) would break that.
 - Writes (lines, steps, events, attachments) go through an **IndexedDB outbox**. They are replayed in order with backoff, and are idempotent because of client UUIDs.
 - The UI shows a pending-items count.
 - If `/api/me` is unreachable, show a large banner: "Can't reach the server — is Tailscale on?" Keep the outbox.
 - Reads are shown from the last cached data when offline. Full offline-first sync is out of scope.
+- The kept reads have a version (`src/web/lib/kept.ts`), raised only when a response changes shape so that a screen couldn't cope with an old one; those of another version are dropped. An ordinary update keeps them.
 
 ## 9. Nudges (M6)
 
 - **Delivery.** Web Push with VAPID. The server sends to Apple's push service, which delivers to the phone.
   - **Delivery does not depend on Tailscale being on** for the phone. The server only needs outbound HTTPS to `*.push.apple.com`.
-- **Tapping a notification** opens the app.
+- **Format.** [Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/) (iOS 18.4 and later): the phone shows the notification by itself. An ordinary push waits until iOS starts the app in the background, which it doesn't always do.
+  - It names the full address to open, so each device's `Origin` is stored when it registers. A device without one gets the ordinary format, and the service worker understands both.
+  - `mutable` is left out: it would bring the wait for the service worker back.
+  - A phone registers again at every start of the app, so it moves to a new format by itself.
+- **Urgency.** `high`, or Apple may hold a push back to save battery. A push service that doesn't answer is given up after 10 seconds, so it can't block the reminders after it.
+- **Tapping a notification** opens the app on the batch.
+  - Where the service worker handles the tap, it leaves the address in a cache and sends it as a message, and the page opens it (`src/web/lib/tapped.ts`). iOS may refuse to navigate a window it is still waking up.
   - If Tailscale is off, the cached shell still loads, deep-links to the batch from cached data and shows the §8.5 banner.
   - New entries queue in the outbox.
 - **Subscribing.** This (one time per device) needs the server reachable.
 - **iOS requirements.** The app must be installed to the Home Screen. The permission prompt must be triggered by a user tap ("Enable reminders" button). Every push must show a notification, because Safari revokes permission for invisible pushes.
-- **Scheduler.** In-process. The reminders are a list of rules edited in Settings (§15.11): an action (photo, burp, pH check, own text) on a ferment day, repeating every few days or once, from an hour.
+- **Scheduler.** In-process, every full 5 minutes by the clock, so a reminder for 18:00 leaves at 18:00. The reminders are a list of rules edited in Settings (§15.11): an action (photo, burp, pH check, own text) on a ferment day, repeating every few days or once, from an hour.
 - **Quiet hours:** 22:00–08:00.
 
 ## 10. Export and import
@@ -432,6 +441,9 @@ Assume imprecise input: a knuckle, a gloved finger, a wet finger, phone propped 
   - `all.json` (a full dump of every table)
   - a `media/` folder with copies or hard links
 - Nightly `VACUUM INTO DATA_DIR/backups/ferment-YYYYMMDD.db`, keeping the last 14.
+- Before a migration, `backups/ferment-schemaNNNN-YYYYMMDD.db`, named after the schema it holds, once a day per schema, keeping the last 10. A container that keeps restarting can't push the good ones out.
+- A snapshot is written as `next.db`, synced and then renamed, so a crash never leaves half a file that looks like a backup.
+- The server refuses to start on a database newer than its build, and names the snapshot that fits.
 
 ### 10.3 Import
 
@@ -450,7 +462,7 @@ All routes are under `/api` and are JSON unless noted. Every route requires an a
 
 **Identity and health**
 - `GET /api/me` → `{ login, name }`
-- `GET /healthz` → `ok` (no auth, any peer)
+- `GET /healthz` → `ok`, or `503` when the database can't be written (no auth, any peer)
 
 **Batches**
 - `GET /api/batches`
@@ -509,7 +521,7 @@ All `POST` routes accept the client-generated `id` and are idempotent: a repeate
 - Dockerfile, hello-world server and README deploy steps for Unraid (template settings: bridge network, Use Tailscale on, Serve on the app port, no port mappings, `/data` volume, env vars).
 - Checks 1–4 in §3.1 pass, or the documented fallback is in place. Check 5 is recorded.
 - A one-command redeploy, `scripts/deploy.sh`: build the image on the NAS (or build locally and push to a registry), then restart the container. Iterating must not require clicking through the Unraid UI.
-- Migrations run automatically on start-up, and every deploy is preceded by an automatic `VACUUM INTO` backup.
+- Migrations run automatically on start-up, and every migration is preceded by an automatic `VACUUM INTO` backup (§10.2).
 
 **M1 — Data and API**
 - Migrations, every table in §6, the API in §11 (recipes may be stubbed) and the derived values in §7.2 with tests.
@@ -678,11 +690,11 @@ Asked for after M5, when loading the season's planned recipes.
 
 The schedule below was replaced by a list of rules after the M6 review (§15.11); the rest still holds.
 
-- **The reminder hour** (`nudge_hour`, 8–21, default 18) is when the day's reminders start. A reminder that couldn't go out (no device subscribed, server down, push service failing) is tried every 5 minutes until the quiet hours, then let go. `nudges_sent (batch_id, day)` records a day once a device received it.
+- **The reminder hour** (`nudge_hour`, 8–21, default 18) is when the day's reminders start. A reminder that couldn't go out (no device subscribed, server down, push service failing) is tried every full 5 minutes until the quiet hours, then let go. `nudges_sent (batch_id, day)` records a day once a device received it.
 - **One reminder per batch per ferment day**, saying everything due that day: a photo on day 0; a photo and the pH on days 7 and 14; the burp from day 1 when on; "Ready for the next step?" on the ready day. Whatever was already logged that day (photo, pH, burp) is left out, and a day with nothing left sends nothing. Only batches that are fermenting and have a ferment date get reminders; day 0 is the ferment date in the server's time zone.
 - **The notification** is titled `#N Name · day D`, opens the batch, and replaces an earlier one for the same batch.
 - **Settings keys:** `nudge_hour`, `nudge_day0_photo`, `nudge_checks`, `nudge_burp` (0 or 1, burp off by default) and `nudge_ready_days` (0 turns it off). The schedule is shared; each phone turns its own reminders on or off.
-- **Subscriptions** are stored by endpoint and dropped when the push service answers 404 or 410. They aren't in the export: they belong to a device, and a restored backup re-registers each phone the next time it opens Settings.
+- **Subscriptions** are stored by endpoint and dropped when the push service answers 404 or 410. They aren't in the export: they belong to a device, and a restored backup re-registers each phone the next time it opens the app.
 - **Without VAPID keys** the server runs as before, `GET /api/push` returns no key and the subscribe and test routes answer 409 (not 503, which the app reads as offline). Settings says reminders aren't set up.
 - **Settings has "Send a test"**, which pushes to that phone only, to check the setup without waiting for a ferment day.
 
@@ -745,3 +757,13 @@ The owner took every finding of the persona review of §15.12, and the middle gr
 - **Neon status blocks get a darker edge in light mode** (`--fermenting-edge`, `--processing-edge`), so they hold their shape on white.
 - **The favicon** is the crock without the bubbles, cropped closer; the app icons keep them.
 - **Not done:** moving Batches into the tool row. With Burped on, that row would need six buttons, and each would fall under 56 px (§8.1 item 1).
+
+### 15.14 Fixes brought over from the sibling app — 2026-12-31
+
+A sibling app on the same stack showed what was still missing here. Its files and these are kept alike, because the common parts may be shared later: same names and exports, and what differs (app name, texts, paths) is passed in.
+
+- **Reminders** arrive by themselves on a locked phone (§9: format, urgency, scheduler, tap).
+- **Data:** snapshots before migrations only, no start on a newer database (§10.2), `/healthz` tests the database (§11), and only a healthy image becomes `ferment-log:previous` (README).
+- **Writes from other sites** are refused (§4).
+- **Updates** take over right away, and the reads kept on the phone have a version (§8.5).
+- **`POST /api/push/unsubscribe`** replaces `DELETE /api/push/subscribe`.

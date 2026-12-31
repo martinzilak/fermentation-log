@@ -41,9 +41,9 @@ Each deploy has two steps:
 
 The user script (`scripts/nas-bootstrap.sh`) makes a fresh shallow clone of `main` in `/tmp/ferment-log-build`, which is RAM-backed so nothing is written to the array. It then runs `scripts/deploy-nas.sh` from that clone. That script:
 
-- builds `ferment-log:latest`, labelled with the commit, and keeps the image it replaced as `ferment-log:previous`;
+- builds `ferment-log:latest`, labelled with the commit, and keeps the image that was running as `ferment-log:previous`, if it was healthy, so a second try after a bad deploy doesn't replace the good one;
 - runs Unraid's `update_container`;
-- checks that the container runs the new image and becomes healthy.
+- checks that the container runs the new image and becomes healthy, which includes that the database can be written.
 
 The deploy logic ships with the repo, so the user script itself never needs updating. Deploys are manual on purpose: nothing goes live in the middle of a weighing session.
 
@@ -106,7 +106,7 @@ docker tag ferment-log:previous ferment-log:latest
 /usr/bin/php -q /usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container ferment-log
 ```
 
-You can also `git revert` the bad commit, push, and run the user script. A rollback past a migration also needs the matching database backup (see below).
+You can also `git revert` the bad commit, push, and run the user script. If the newer version had changed the database, the older one refuses to start, and the container's log names the backup to restore (see below). Builds from before this check (those that know only schema 8) start on it all the same, which is fine: 0009 only adds a column.
 
 ## Milestone 0 checks
 
@@ -143,18 +143,21 @@ If check 3 or 4 fails, use the Compose fallback in SPEC §3.1 (a `tailscale/tail
 - Install the app from Safari: **Share → Add to Home Screen**.
 - If it was added before the app had its icon (M0's hello page), remove it and add it again to get the icon and full-screen mode.
 - In the Tailscale app, enable **VPN On Demand** with a rule that connects automatically for `*.ts.net` hostnames.
-- **Reminders:** open the installed app (not Safari), go to **Settings → Reminders → Enable reminders** and allow notifications. Then tap **Send a test**; the notification should arrive within a few seconds, even with Tailscale off. Each phone enables its own reminders; the list of reminders below it is shared. Each reminder is an action (photo, burp, pH check or your own text) on a ferment day (the start date is Day 1), once or every few days, from an hour. Burp reminders only reach batches whose container needs burping, which New batch asks. If iOS was asked once and you declined, allow notifications for the app in iOS Settings → Notifications.
+- **Reminders:** open the installed app (not Safari), go to **Settings → Reminders → Enable reminders** and allow notifications. Then tap **Send a test**; the notification should arrive within a few seconds, even with Tailscale off. With iOS 18.4 or later the phone shows reminders by itself, without starting the app. Each phone enables its own reminders; the list of reminders below it is shared. Each reminder is an action (photo, burp, pH check or your own text) on a ferment day (the start date is Day 1), once or every few days, from an hour. Burp reminders only reach batches whose container needs burping, which New batch asks. If iOS was asked once and you declined, allow notifications for the app in iOS Settings → Notifications.
 - **Without the server** (Tailscale off, NAS down): the app still opens and shows the last data it had. Weighing, notes, pH, photos and the other batch entries are kept on the phone and sent once the server is back; the banner shows how many are waiting. Reference data (catalog, varieties, bottle types, settings, recipes) can only be changed while the server is reachable; a new lot can also be added while weighing offline. Keep the app installed and don't clear Safari's website data while entries are waiting, or they are lost.
 
 ## Troubleshooting
 
 - **403 "no Tailscale identity":** first check whether the phone is a **tagged** device in the Tailscale admin console. Tailscale sends no identity headers for traffic from tagged devices.
 - **403 "not in ALLOWED_LOGINS":** add the login shown in the message to `ALLOWED_LOGINS` and apply.
+- **403 "Cross-site requests are not allowed":** the write came from a page with another address than the app's own.
 - **403 "only reachable through Tailscale Serve":** the request didn't come from Serve. Someone probably added a port mapping or changed `BIND_HOST`. Remove it.
 - **"Can't reach the server":** Tailscale is off on the device.
 - **"Not saved: the server can't be reached" while weighing offline:** the phone is running a version from before the offline support. Open the app once while connected, then close it fully and reopen it. More shows when the running version was built.
 - **"Syncing: N" doesn't go away:** the server keeps failing one queued entry with an error, and everything after it waits behind it. Check the container log for the failing request.
+- **The container stops or restarts right away:** its log starts with "Refusing to start" and the reason: a missing variable, or a database from a newer version (see [Rollback](#rollback)).
 - **"The test reminder couldn’t be sent":** the container log has a `Push to … failed` line with the push service's answer. A 403 or `BadJwtToken` means a wrong `VAPID_SUBJECT` or mismatched keys; no answer means the NAS can't reach `*.push.apple.com`.
+- **Reminders arrive late, or all at once when the app is opened:** the phone hasn't registered since the update that fixed this. Open the app while connected, close it fully and open it again: the first start fetches the new version, the second runs it and registers the phone.
 - **No reminders arrive, though the test works:** reminders go out only for batches that are fermenting and have a ferment date, from each reminder's hour until 22:00, each reminder once per batch and day. Anything already logged that day is left out, so a day with everything logged sends nothing, and burp reminders skip batches that burp themselves (set on the ferment step's edit screen).
 
 ## Importing batch files
@@ -183,11 +186,13 @@ Everything lives in `/data`, which is `/mnt/user/appdata/ferment-log/` on the ho
 | `ferment.db` | SQLite database (WAL mode) |
 | `media/` | photos (and audio from voice notes, if any were recorded) |
 | `exports/` | nightly export: `batch-NNN.md` per batch, `all.json` with every table, `media/` hard links |
-| `backups/ferment-startup-*.db` | `VACUUM INTO` snapshot taken on every container start, before migrations (last 10 kept) |
+| `backups/ferment-schema<number>-<date>.db` | `VACUUM INTO` snapshot taken before an update changes the database, named after the schema it holds (last 10 kept) |
 | `backups/ferment-preimport-*.db` | snapshot taken before each import run (last 5 kept) |
 | `backups/ferment-YYYYMMDD.db` | nightly snapshot (last 14 kept) |
 
-Every deploy restarts the container, so it always has a fresh pre-migration snapshot. The Appdata Backup plugin can copy `backups/`, which holds consistent files, unlike the live `ferment.db` with its WAL.
+Older versions took a `ferment-startup-*.db` snapshot on every start. Nothing removes those any more; delete them by hand once you don't need them.
+
+The Appdata Backup plugin can copy `backups/`, which holds consistent files, unlike the live `ferment.db` with its WAL.
 
 The nightly export and snapshot run at 03:00 in `TZ`. If the container was down then, they run when it next starts. Each export replaces the previous one whole, and deleted batches are left out of it (the snapshots still have them). The app's More → Export screen downloads the same files as a zip and shows when the nightly job last ran; a batch's More screen downloads that batch's `.md`.
 
