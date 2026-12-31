@@ -1,5 +1,5 @@
 // Opens the database when the server starts: a snapshot before the migrations
-// a deploy brings, and no start at all on a database this build is too old for.
+// an update brings, and no start at all on a database this build is too old for.
 import fs from 'node:fs';
 import path from 'node:path';
 import { backupsDir, snapshot } from './backup.ts';
@@ -29,7 +29,7 @@ export function prepareDb(app: string, dataDir: string, now: Date, migrations: M
   if (version > known) {
     db.close();
     const fitting = snapshotOf(known);
-    throw new Error(`the database has schema ${version}, but this build knows only ${known}. Deploy the newer build again, or restore ${fitting ? `backups/${fitting}` : 'a backup from before it'}`);
+    throw new Error(`the database has schema ${version}, but this build knows only ${known}. Go back to the newer image, or restore ${fitting ? `backups/${fitting}` : 'a backup from before it'}`);
   }
   // Once a day for each schema: a start that fails again and again must not push the good ones out.
   const name = `${prefix(version)}${now.toISOString().slice(0, 10).replaceAll('-', '')}.db`;
