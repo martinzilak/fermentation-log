@@ -42,6 +42,6 @@ it('keeps the snapshot from before a deploy however often a failing start is rep
 it('refuses a database that a newer build has changed, and names the snapshot this one can read', () => {
   start([migration(1)]);
   start([migration(1), migration(2)], '2026-11-05');
-  expect(() => start([migration(1)], '2026-11-06')).toThrow(/schema 2, but this build knows only 1.*backups\/app-schema0001-20261105\.db/);
+  expect(() => start([migration(1)], '2026-11-06')).toThrow(/schema 2, but this build knows only 1. Go back to the newer image, or restore backups\/app-schema0001-20261105\.db/);
   start([migration(1), migration(2)], '2026-11-06');
 });
