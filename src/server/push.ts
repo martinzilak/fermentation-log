@@ -12,24 +12,38 @@ export interface Notice {
   url: string;
   /** A newer notice with the same tag replaces the older one. */
   tag: string;
+  /** For what soon says nothing any more: not delivered after this many seconds. */
+  ttl_s?: number;
 }
 
 export interface Subscription {
   endpoint: string;
   p256dh: string;
   auth: string;
+  /** Where the device opened the app; null until it has registered with a server that asks. */
+  origin: string | null;
 }
+
+/**
+ * Declarative Web Push: the phone shows the notification itself. An ordinary
+ * push goes into a queue, and iOS starts the app in the background to fetch it;
+ * when it doesn't, the push waits there until a later one gets through (seen in
+ * the sibling app, 2026-12-30). WebKit takes only a full address, and drops a message
+ * it can't read. Browsers that don't know the format hand it to the worker.
+ */
+export const message = ({ title, body, tag, url }: Omit<Notice, 'ttl_s'>, origin: string | null) =>
+  JSON.stringify(origin === null ? { title, body, tag, url } : { web_push: 8030, notification: { title, body, tag, navigate: new URL(url, origin).href } });
 
 export type PushResult = 'sent' | 'gone' | 'failed';
 export type PushSender = (sub: Subscription, notice: Notice) => Promise<PushResult>;
 
 export function webPushSender(vapid: NonNullable<Config['vapid']>): PushSender {
-  return async (sub, notice) => {
+  return async (sub, { ttl_s, ...notice }) => {
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(notice), {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, message(notice, sub.origin), {
         vapidDetails: vapid,
         // A reminder older than half a day is no use.
-        TTL: 12 * 3600,
+        TTL: ttl_s ?? 12 * 3600,
       });
       return 'sent';
     } catch (err) {
@@ -46,8 +60,8 @@ export function webPushSender(vapid: NonNullable<Config['vapid']>): PushSender {
 export async function pushTo(db: DB, send: PushSender, notice: Notice, endpoint?: string): Promise<number> {
   const subs = (
     endpoint
-      ? db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?').all(endpoint)
-      : db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()
+      ? db.prepare('SELECT endpoint, p256dh, auth, origin FROM push_subscriptions WHERE endpoint = ?').all(endpoint)
+      : db.prepare('SELECT endpoint, p256dh, auth, origin FROM push_subscriptions').all()
   ) as Subscription[];
   let sent = 0;
   for (const sub of subs) {

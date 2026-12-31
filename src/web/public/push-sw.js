@@ -1,6 +1,9 @@
 // Web Push in the service worker (SPEC §9), loaded by the generated worker.
 // iOS revokes permission for a push that shows nothing, so every push shows a
-// notification. A tap opens the batch, in the app if it is already open.
+// notification. An iPhone shows most by itself (server/push.ts), without this.
+// A tap opens the batch, in the app if it is already open.
+const APP = 'Fermentation Log';
+
 self.addEventListener('push', (event) => {
   let notice = {};
   try {
@@ -8,8 +11,10 @@ self.addEventListener('push', (event) => {
   } catch {
     notice = { body: event.data ? event.data.text() : '' };
   }
+  // Other browsers get the declarative format here.
+  if (notice.notification) notice = { ...notice.notification, url: new URL(notice.notification.navigate).pathname };
   event.waitUntil(
-    self.registration.showNotification(notice.title || 'Fermentation Log', {
+    self.registration.showNotification(notice.title || APP, {
       body: notice.body || '',
       tag: notice.tag,
       icon: '/icon-192.png',

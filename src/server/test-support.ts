@@ -29,10 +29,15 @@ export function testApp(
     ...(push !== undefined ? { push } : {}),
   });
 
-  async function call(method: string, url: string, body?: unknown) {
+  async function call(method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
+    const json = body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body);
     const res = await app.request(url, {
       method,
-      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      headers: {
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(json)) }),
+        ...headers,
+      },
+      ...(json === undefined ? {} : { body: json }),
     });
     const type = res.headers.get('content-type') ?? '';
     const data: any = res.status === 204 ? null : type.includes('json') ? await res.json() : await res.text();

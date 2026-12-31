@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import { dumpTables } from './export.ts';
 import { dueNudges, ruleOnDay, runNudges } from './nudges.ts';
-import type { Notice, PushResult, PushSender, Subscription } from './push.ts';
+import { message, type Notice, type PushResult, type PushSender, type Subscription } from './push.ts';
 import { testApp } from './test-support.ts';
 
 const id = () => randomUUID();
@@ -63,6 +63,25 @@ describe('push subscriptions (SPEC §9)', () => {
 
     expect((await t.call('POST', '/api/push/unsubscribe', { endpoint: a })).status).toBe(200);
     expect(t.db.prepare('SELECT COUNT(*) FROM push_subscriptions').pluck().get()).toBe(0);
+  });
+
+  it('lets the phone show a notification without the service worker, once it knows where the app is', () => {
+    const notice = { title: 'a', body: 'b', url: '/b/1', tag: 'c' };
+    expect(JSON.parse(message(notice, 'https://ferment.example'))).toEqual({
+      web_push: 8030,
+      notification: { title: 'a', body: 'b', tag: 'c', navigate: 'https://ferment.example/b/1' },
+    });
+    expect(JSON.parse(message(notice, null))).toEqual(notice);
+  });
+
+  it('learns where the app is when a device registers again', async () => {
+    t = testApp(undefined, undefined, undefined, fakeSender().send);
+    const register = (headers = {}) => t.call('POST', '/api/push/subscribe', { id: id(), endpoint: 'https://web.push.apple.com/a', keys }, headers);
+    const origin = () => t.db.prepare('SELECT origin FROM push_subscriptions').pluck().all();
+    await register();
+    expect(origin()).toEqual([null]);
+    await register({ Origin: 'http://localhost' });
+    expect(origin()).toEqual(['http://localhost']);
   });
 
   it('leaves subscriptions out of the export', async () => {

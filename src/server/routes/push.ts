@@ -25,9 +25,9 @@ export function pushRoutes(ctx: AppContext, test: Pick<Notice, 'title' | 'body'>
     const { id, endpoint, keys } = c.req.valid('json');
     const { now, author } = meta(ctx, c);
     db.prepare(
-      `INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, created_at, updated_at, author) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, updated_at = excluded.updated_at, author = excluded.author`,
-    ).run(id, endpoint, keys.p256dh, keys.auth, now, now, author);
+      `INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, created_at, updated_at, author, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, updated_at = excluded.updated_at, author = excluded.author, origin = excluded.origin`,
+    ).run(id, endpoint, keys.p256dh, keys.auth, now, now, author, c.req.header('Origin') ?? null);
     return c.json({ ok: true });
   });
 
