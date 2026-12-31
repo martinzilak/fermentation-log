@@ -10,6 +10,7 @@ main() {
   local remote="${BASE_REMOTE:-git@github.com:martinzilak/personal-pwa-base.git}"
   local dir="src/base"
   cd "$(git rev-parse --show-toplevel)"
+  record() { git subtree pull --quiet --squash --prefix="$dir" "$remote" main -m "Update the shared base"; }
   # Not a remote of the app, so its branches and tags don't mix with the app's.
   git fetch --quiet --no-tags "$remote" main
   local theirs ours ahead behind
@@ -35,14 +36,18 @@ main() {
     pull)
       [ "$behind" != 0 ] || { echo "Nothing new."; return; }
       [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit your changes first."; return 1; }
-      git subtree pull --quiet --squash --prefix="$dir" "$remote" main -m "Update the shared base" ;;
+      record ;;
     push)
       [ "$ahead" != 0 ] || { echo "Nothing to send."; return; }
       [ "$behind" = 0 ] || { echo "The repository has something newer. Run 'npm run base:pull' first."; return 1; }
       echo "These messages and changes become public:"
       git log --stat --format='%n  %s' "$theirs..$ours"
       if [ "${2:-}" != --yes ]; then echo; echo "Nothing sent. To send: npm run base:push -- --yes"; return; fi
-      git push "$remote" "$ours:refs/heads/main" ;;
+      [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit your changes first."; return 1; }
+      git push "$remote" "$ours:refs/heads/main"
+      # Changes no file, but tells git that both sides have this. Without it, the
+      # next pull that touches the same lines is a conflict.
+      record ;;
     *) echo "Usage: base.sh check|pull|push [--yes]"; return 2 ;;
   esac
 }
