@@ -764,7 +764,7 @@ The owner took every finding of the persona review of §15.12, and the middle gr
 A sibling app on the same stack showed what was still missing here. The common parts are now one copy in `src/base/` (README → Shared code); what differs (app name, texts, paths, migrations) is passed in.
 
 - **Reminders** arrive by themselves on a locked phone (§9: format, urgency, scheduler, tap).
-- **Data:** snapshots before migrations only, no start on a newer database (§10.2), `/healthz` tests the database (§11), and only a healthy image becomes `ferment-log:previous` (README).
+- **Data:** snapshots before migrations only, no start on a newer database (§10.2), and `/healthz` tests the database (§11).
 - **Writes from other sites** are refused (§4).
 - **Updates** take over right away, and the reads kept on the phone have a version (§8.5).
 - **Photos** zoom in a viewer of their own, and the page no longer does (§8.3).

@@ -1,5 +1,3 @@
-# Plain Dockerfile (no BuildKit-only syntax) so it builds with whatever
-# `docker build` the Unraid host ships.
 FROM node:26-trixie-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

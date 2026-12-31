@@ -46,8 +46,6 @@ Then, on Unraid's **Docker** page: **Check for Updates**, and **apply update** n
 
 Unraid recreates the container from its template, which keeps the "Use Tailscale" hook and the settings. A plain `docker run` would lose them. The container is fine when it says **healthy**, which includes that the database can be written.
 
-Until the switch to images is confirmed on the NAS, the old way still works too: set **Repository** back to `ferment-log:latest` and run the **ferment-log deploy** user script (`scripts/`).
-
 **Never commit secrets or anything specific to your setup.** That covers `ALLOWED_LOGINS`, the real tailnet name and the VAPID keys: they go in the Unraid template's variables. Data stays in `/data` on the NAS.
 
 ## Unraid setup (first time)
@@ -100,7 +98,6 @@ Run these once after the first deploy and record the results below.
 | 3 | Pass | Serve proxies to `http://localhost:3000` inside the container |
 | 4 | Pass | Not reachable from the LAN or the Docker bridge IP |
 | 5 | Yes | VPN On Demand brings Tailscale up when the app opens |
-| `update_container` recreates from a local tag | Pass | `deploy-nas.sh` ends with "healthy" |
 
 The first start's certificate request can outlast the Unraid hook's wait ("Can't generate certificates!"); Tailscale finishes it in the background, and the site works a minute or two later.
 
